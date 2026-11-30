@@ -256,7 +256,11 @@ spec:
               cpu: 100m
               memory: 128Mi
             limits:
-              cpu: 500m
+              # 500m froze the whole container for up to a 100 ms CFS period
+              # whenever a burst (GC, Litestream, a checkpoint) used the quota:
+              # FUN-89 (#610) shows evaluates stalling 51 to 97 ms. The node
+              # has 12 idle cores, so the limit follows the burst, not the mean.
+              cpu: 1500m
               memory: 256Mi
           livenessProbe:
             httpGet:
