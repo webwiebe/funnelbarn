@@ -306,3 +306,31 @@ func TestReadEndpoints_IngestScopeForbidden(t *testing.T) {
 		t.Errorf("chunk read with ingest key: expected 403, got %d (body: %s)", w.Code, w.Body.String())
 	}
 }
+
+// TestKeyedReadRoutes_AreRateLimited verifies the trace lookup and the keyed
+// chunk read answer 429 with Retry-After once the per-IP ingest budget is
+// spent, including for requests that carry no valid key.
+func TestKeyedReadRoutes_AreRateLimited(t *testing.T) {
+	cases := map[string]func(srv *Server) *httptest.ResponseRecorder{
+		"trace lookup": func(srv *Server) *httptest.ResponseRecorder { return getTrace(t, srv, "", "anything") },
+		"chunk read":   func(srv *Server) *httptest.ResponseRecorder { return getChunkByKey(t, srv, "", "rec", 0) },
+	}
+	for name, call := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := newRecordingServer(t)
+			srv.eventsLimiter.capacity = 2
+			for i := 0; i < 2; i++ {
+				if w := call(srv); w.Code != http.StatusUnauthorized {
+					t.Fatalf("request %d: want 401 within the budget, got %d", i+1, w.Code)
+				}
+			}
+			w := call(srv)
+			if w.Code != http.StatusTooManyRequests {
+				t.Fatalf("request over the budget: want 429, got %d", w.Code)
+			}
+			if w.Header().Get("Retry-After") == "" {
+				t.Error("429 should carry Retry-After")
+			}
+		})
+	}
+}
