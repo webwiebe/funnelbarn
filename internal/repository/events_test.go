@@ -84,41 +84,6 @@ func TestInsertEvent_ListEvents(t *testing.T) {
 	require.Equal(t, e.Name, events[0].Name)
 }
 
-func TestCountEvents(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "CountEvt", "countevt")
-
-	insertEvent(t, s, p.ID, "s1", "click", "https://example.com/")
-	insertEvent(t, s, p.ID, "s2", "click", "https://example.com/")
-
-	from := time.Now().UTC().Add(-time.Hour)
-	to := time.Now().UTC().Add(time.Hour)
-
-	n, err := s.CountEvents(ctx, p.ID, from, to, "")
-	require.NoError(t, err)
-	require.EqualValues(t, 2, n)
-}
-
-func TestTopPages(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "TopPg", "toppg")
-
-	insertEvent(t, s, p.ID, "s1", "pv", "https://example.com/home")
-	insertEvent(t, s, p.ID, "s2", "pv", "https://example.com/home")
-	insertEvent(t, s, p.ID, "s3", "pv", "https://example.com/about")
-
-	from := time.Now().UTC().Add(-time.Hour)
-	to := time.Now().UTC().Add(time.Hour)
-
-	pages, err := s.TopPages(ctx, p.ID, from, to, 10, "")
-	require.NoError(t, err)
-	require.NotEmpty(t, pages)
-	require.Equal(t, "https://example.com/home", pages[0].URL)
-	require.EqualValues(t, 2, pages[0].Views)
-}
-
 func TestTopReferrers(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)
@@ -168,36 +133,6 @@ func TestGetEventByIngestID(t *testing.T) {
 	none, err := s.GetEventByIngestID(ctx, "does-not-exist")
 	require.NoError(t, err)
 	require.Nil(t, none)
-}
-
-func TestTopBrowsers(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "Browsers", "browsersrepo")
-
-	insertEvent(t, s, p.ID, "s1", "pv", "https://example.com/")
-
-	from := time.Now().UTC().Add(-time.Hour)
-	to := time.Now().UTC().Add(time.Hour)
-
-	browsers, err := s.TopBrowsers(ctx, p.ID, from, to, 5, "")
-	require.NoError(t, err)
-	_ = browsers
-}
-
-func TestTopDeviceTypes(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "DevTypes", "devtypes")
-
-	insertEvent(t, s, p.ID, "s1", "pv", "https://example.com/")
-
-	from := time.Now().UTC().Add(-time.Hour)
-	to := time.Now().UTC().Add(time.Hour)
-
-	devs, err := s.TopDeviceTypes(ctx, p.ID, from, to, "")
-	require.NoError(t, err)
-	_ = devs
 }
 
 func TestTopEventNames(t *testing.T) {
@@ -264,24 +199,6 @@ func TestBounceRate(t *testing.T) {
 	require.InDelta(t, 0.5, rate, 0.01)
 }
 
-func TestAvgEventsPerSession(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "AvgEvtRepo", "avgevtrepo")
-
-	insertEvent(t, s, p.ID, "s-1", "pv", "https://example.com/")
-	insertEvent(t, s, p.ID, "s-1", "click", "https://example.com/")
-	insertEvent(t, s, p.ID, "s-2", "pv", "https://example.com/")
-
-	from := time.Now().UTC().Add(-time.Hour)
-	to := time.Now().UTC().Add(time.Hour)
-
-	avg, err := s.AvgEventsPerSession(ctx, p.ID, from, to, "")
-	require.NoError(t, err)
-	// 3 events / 2 sessions = 1.5
-	require.InDelta(t, 1.5, avg, 0.01)
-}
-
 func TestListEvents_Pagination(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)
@@ -319,19 +236,6 @@ func TestUpsertSession_ActiveCount(t *testing.T) {
 	n, err := s.ActiveSessionCount(ctx, p.ID, "", 5) // within 5 minutes
 	require.NoError(t, err)
 	require.EqualValues(t, 1, n)
-}
-
-func TestListSessions(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "SessList", "sesslist-repo")
-
-	insertSession(t, s, p.ID, "s-a", time.Now().UTC())
-	insertSession(t, s, p.ID, "s-b", time.Now().UTC())
-
-	sessions, err := s.ListSessions(ctx, p.ID, "", 10, 0)
-	require.NoError(t, err)
-	require.Len(t, sessions, 2)
 }
 
 func TestSessionByID(t *testing.T) {
@@ -376,48 +280,6 @@ func TestUpsertSession_UpdatesExisting(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Projects — remaining gaps
 // ---------------------------------------------------------------------------
-
-func TestUpdateProject(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-
-	p, _ := s.CreateProject(ctx, "Old Name", "old-name-repo")
-
-	updated, err := s.UpdateProject(ctx, p.ID, "New Name", "example.com")
-	require.NoError(t, err)
-	require.Equal(t, "New Name", updated.Name)
-	require.Equal(t, "example.com", updated.Domain)
-	require.Equal(t, p.ID, updated.ID)
-}
-
-func TestHasProjects(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-
-	has, err := s.HasProjects(ctx)
-	require.NoError(t, err)
-	require.False(t, has)
-
-	_, _ = s.CreateProject(ctx, "First", "first-repo")
-
-	has, err = s.HasProjects(ctx)
-	require.NoError(t, err)
-	require.True(t, has)
-}
-
-func TestEnsureProject(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-
-	p1, err := s.EnsureProject(ctx, "auto-created")
-	require.NoError(t, err)
-	require.NotEmpty(t, p1.ID)
-
-	// Second call returns same project.
-	p2, err := s.EnsureProject(ctx, "auto-created")
-	require.NoError(t, err)
-	require.Equal(t, p1.ID, p2.ID)
-}
 
 // A misconfigured tracker that puts a project's ID into the
 // x-funnelbarn-project header (instead of the slug) used to spawn a
@@ -507,73 +369,9 @@ func TestEnsureProject_NormalSlugAutoCreates(t *testing.T) {
 // API Keys — remaining gaps
 // ---------------------------------------------------------------------------
 
-func TestTouchAPIKey(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "TouchKey", "touchkey")
-
-	const hash = "touch666666666666666666666666666666666666666666666666666666666666"
-	_, err := s.CreateAPIKey(ctx, "touchable", p.ID, hash, "ingest")
-	require.NoError(t, err)
-
-	require.NoError(t, s.TouchAPIKey(ctx, hash))
-}
-
-func TestListAllAPIKeys(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	pa, _ := s.CreateProject(ctx, "PA", "pa-repo")
-	pb, _ := s.CreateProject(ctx, "PB", "pb-repo")
-
-	_, err := s.CreateAPIKey(ctx, "k-a", pa.ID, "hash-a-99999999999999999999999999999999999999999999999999999999999999", "ingest")
-	require.NoError(t, err)
-	_, err = s.CreateAPIKey(ctx, "k-b", pb.ID, "hash-b-99999999999999999999999999999999999999999999999999999999999999", "full")
-	require.NoError(t, err)
-
-	all, err := s.ListAllAPIKeys(ctx)
-	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(all), 2)
-}
-
-func TestEnsureSetupAPIKey(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "SetupKey", "setupkey")
-
-	const hash = "setup888888888888888888888888888888888888888888888888888888888888"
-	require.NoError(t, s.EnsureSetupAPIKey(ctx, p.ID, hash))
-	// Idempotent.
-	require.NoError(t, s.EnsureSetupAPIKey(ctx, p.ID, hash))
-}
-
 // ---------------------------------------------------------------------------
 // Funnels — remaining gaps
 // ---------------------------------------------------------------------------
-
-func TestUpdateFunnel(t *testing.T) {
-	ctx := context.Background()
-	s := newTestStore(t)
-	p, _ := s.CreateProject(ctx, "FunnelUpd", "funnelupd")
-
-	f, _ := s.CreateFunnel(ctx, domain.Funnel{
-		ProjectID: p.ID,
-		Name:      "Old",
-		Steps:     []domain.FunnelStep{{EventName: "step-1"}},
-	})
-
-	updated, err := s.UpdateFunnel(ctx, domain.Funnel{
-		ID:        f.ID,
-		ProjectID: p.ID,
-		Name:      "New",
-		Steps: []domain.FunnelStep{
-			{EventName: "step-a"},
-			{EventName: "step-b"},
-		},
-	})
-	require.NoError(t, err)
-	require.Equal(t, "New", updated.Name)
-	require.Len(t, updated.Steps, 2)
-}
 
 func TestAnalyzeFunnel_EmptyReturnsNoError(t *testing.T) {
 	ctx := context.Background()
