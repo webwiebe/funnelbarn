@@ -21,7 +21,7 @@ CI enforces the architecture and quality rules of the codebase mechanically. The
 - **FR-002**: `internal/repository` MUST NOT import `internal/service`, `internal/api` or `internal/ports`; `internal/domain` MUST NOT import `internal/repository`; `internal/ports` MUST NOT import `internal/repository`, `internal/service`, `internal/api` or `internal/command`; `internal/api`, `internal/mcp` and `internal/service` MUST NOT import `internal/repository`; `internal/environment`, the one internal package `internal/domain` imports, MUST import no application layer. Issues: [#275](https://github.com/webwiebe/funnelbarn/issues/275). Tests: `internal/archtest/archtest_test.go::TestArchitecture`.
 - **FR-003**: Schema changes MUST be goose migrations in `internal/repository/migrations`, applied at start-up, and the embedded schema version MUST equal the newest migration. Issues: none. Tests: `internal/repository/readonly_test.go::TestEmbeddedSchemaVersionIsNewestMigration`.
 - **FR-004**: The generated query code in `internal/repository/sqlcgen` MUST equal the output of `sqlc generate`; CI fails on any difference. Issues: none. [inferred]
-- **FR-005**: Repository tests MUST use a real SQLite database. Issues: none. Tests: `internal/repository/store_test.go::TestStore_CreateFunnel_WithSteps`.
+- **FR-005**: Repository tests MUST use a real SQLite database. Issues: none. Tests: `internal/repository/store_funnels_test.go::TestStore_CreateFunnel_WithSteps`.
 - **FR-006**: API handlers MUST be tested through the HTTP stack with a real store. Issues: none. Tests: `internal/api/golden_test.go::TestGoldenAPI`.
 
 ### Frontend architecture
