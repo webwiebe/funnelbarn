@@ -211,10 +211,13 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("GET /api/v1/key-check", s.limit(s.eventsLimiter, http.HandlerFunc(s.handleKeyCheck)))
 	s.mux.Handle("POST /api/v1/recordings/chunk", s.limit(s.eventsLimiter, s.withRecordingsIngest(s.handleIngestRecordingChunk)))
 	// Cross-stack trace lookup (API key required): trace_id -> session/recording.
-	// Consumed by SpanBarn/BugBarn deep-links and the replay CLI.
-	s.mux.HandleFunc("GET /api/v1/traces/{trace_id}", s.withRecordings(s.handleLookupTrace))
+	// Consumed by SpanBarn/BugBarn deep-links and the replay CLI. Both reads
+	// share the ingest limiter: they validate the key against the database on
+	// every call, so a client without a valid key would otherwise cost one
+	// lookup per request with no ceiling.
+	s.mux.Handle("GET /api/v1/traces/{trace_id}", s.limit(s.eventsLimiter, s.withRecordings(s.handleLookupTrace)))
 	// API-key-authed replay-read for programmatic consumers (the replay CLI).
-	s.mux.HandleFunc("GET /api/v1/recordings/{rid}/chunks/{index}", s.withRecordings(s.handleGetRecordingChunkByKey))
+	s.mux.Handle("GET /api/v1/recordings/{rid}/chunks/{index}", s.limit(s.eventsLimiter, s.withRecordings(s.handleGetRecordingChunkByKey)))
 
 	// Auth
 	s.mux.Handle("POST /api/v1/login", s.limit(s.loginLimiter, http.HandlerFunc(s.handleLogin)))
