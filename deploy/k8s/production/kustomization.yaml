@@ -3,7 +3,6 @@ kind: Kustomization
 namespace: funnelbarn-production
 resources:
   - namespace.yaml
-  - pvc.yaml
   - deployment.yaml
   - web-deployment.yaml
   - reader-statefulset.yaml

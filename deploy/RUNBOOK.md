@@ -344,6 +344,22 @@ The service runs as two workloads:
 - `statefulset/funnelbarn-reader`, the readers (2 replicas). The public `funnelbarn`
   Service, and with it the ingress and the `f.<domain>` routes, selects the readers.
 
+Volumes and queue in production (since the ssd2 move, k3s-infra#213, #612):
+
+- The data volume is the claim `funnelbarn-data-ssd2` (static volume `ssd2-funnelbarn-data`
+  on node ssd2). k3s-infra owns it; `deploy/k8s/production` does not declare it, and the
+  writer and both readers only reference it by name.
+- The old claim `funnelbarn-data` (local-path on layer7, volume reclaim policy `Retain`)
+  is not part of the kustomization any more, so a deploy neither re-creates nor changes
+  it. No pod mounts it. It still holds the database as it was at the move, including the
+  five events of the layer7 window that were never imported into the ssd2 database.
+  Deleting it is the owner's call, after the 11-28 hold; the volume stays on disk when the
+  claim is deleted because of `Retain`.
+- The bookkeeping command queue is the shared Valkey, Service `valkey-primary` in the
+  namespace `shared-production` (k3s-infra, ACL user `funnelbarn`). The namespace
+  `funnelbarn-production` runs no Valkey of its own. `FUNNELBARN_REDIS_QUEUE_URL` in the
+  production SOPS file points at it.
+
 Roll the readers back with:
 
 ```sh
