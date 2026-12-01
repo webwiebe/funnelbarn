@@ -430,6 +430,33 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Wait until every .deb is listed on the release
+        # The dispatch makes rapid-root read the release's asset list at once.
+        # On v0.6.270 it ran before the list held the .deb files and failed with
+        # "No .deb files found" (#619). Proceed only when each uploaded file is
+        # listed; fail the job when it never is, rather than dispatching early.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.tag.outputs.version }}
+        run: |
+          want=$(find release -maxdepth 1 -name '*.deb' -exec basename {} \;)
+          [ -n "$want" ] || { echo "no .deb files were prepared"; exit 1; }
+          for attempt in $(seq 1 18); do
+            have=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)
+            missing=""
+            for f in $want; do
+              printf '%s\n' "$have" | grep -qxF "$f" || missing="$missing $f"
+            done
+            if [ -z "$missing" ]; then
+              echo "all .deb assets are on release $TAG (attempt $attempt)"
+              exit 0
+            fi
+            echo "attempt $attempt: not yet listed:$missing"
+            sleep 10
+          done
+          echo "ERROR: .deb assets still missing from release $TAG after 180 s:$missing"
+          exit 1
+
       - name: Trigger rapid-root APT repository update
         env:
           GH_TOKEN: ${{ secrets.RAPID_ROOT_DISPATCH_TOKEN }}
