@@ -1,6 +1,9 @@
 package environment
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestNormalize(t *testing.T) {
 	tests := []struct {
@@ -106,5 +109,14 @@ func TestNormalizeEvent(t *testing.T) {
 		if Normalize(got) != got {
 			t.Errorf("NormalizeEvent(%q) = %q, which is not canonical", s, got)
 		}
+	}
+}
+
+func TestContextCarriesTheEnvironment(t *testing.T) {
+	if got := FromContext(context.Background()); got != "" {
+		t.Errorf("empty context: got %q, want every environment", got)
+	}
+	if got := FromContext(WithContext(context.Background(), Staging)); got != Staging {
+		t.Errorf("got %q, want %q", got, Staging)
 	}
 }

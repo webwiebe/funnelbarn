@@ -14,7 +14,7 @@ import (
 type Queries interface {
 	ABTestByID(ctx context.Context, id string) (ABTest, error)
 	ListABTests(ctx context.Context, projectID string) ([]ABTest, error)
-	AnalyzeABTest(ctx context.Context, t ABTest, from, to time.Time) ([]ABTestResult, error)
+	AnalyzeABTest(ctx context.Context, t ABTest, env string, from, to time.Time) ([]ABTestResult, error)
 }
 
 // Commands is the write side of the A/B test store.
@@ -84,6 +84,6 @@ func (svc *Service) GetABTest(ctx context.Context, id string) (ABTest, error) {
 	return t, err
 }
 
-func (svc *Service) AnalyzeABTest(ctx context.Context, t ABTest, from, to time.Time) ([]ABTestResult, error) {
-	return svc.store.AnalyzeABTest(ctx, t, from, to)
+func (svc *Service) AnalyzeABTest(ctx context.Context, t ABTest, env string, from, to time.Time) ([]ABTestResult, error) {
+	return svc.store.AnalyzeABTest(ctx, t, env, from, to)
 }

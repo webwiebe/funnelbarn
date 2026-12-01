@@ -114,6 +114,6 @@ func (svc *FunnelService) AnalyzeFunnelBreakdown(ctx context.Context, f domain.F
 	return svc.store.AnalyzeFunnelBreakdown(ctx, f, from, to, seg, property, rules...)
 }
 
-func (svc *FunnelService) FunnelSegmentData(ctx context.Context, projectID string) (domain.FunnelSegments, error) {
-	return svc.store.FunnelSegmentData(ctx, projectID)
+func (svc *FunnelService) FunnelSegmentData(ctx context.Context, projectID, env string) (domain.FunnelSegments, error) {
+	return svc.store.FunnelSegmentData(ctx, projectID, env)
 }

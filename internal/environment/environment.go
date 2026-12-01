@@ -1,6 +1,9 @@
 package environment
 
-import "strings"
+import (
+	"context"
+	"strings"
+)
 
 const (
 	Production  = "production"
@@ -83,4 +86,20 @@ func IsKnown(s string) bool {
 // Canonical returns the four canonical environment values, in reporting order.
 func Canonical() []string {
 	return []string{Production, Staging, Test, Development}
+}
+
+type ctxKey struct{}
+
+// WithContext returns a context that carries the environment a read was asked
+// for. The API layer resolves and validates it, and feature handlers that have
+// no access to the server read it back with FromContext.
+func WithContext(ctx context.Context, env string) context.Context {
+	return context.WithValue(ctx, ctxKey{}, env)
+}
+
+// FromContext returns the environment set by WithContext, or "" (every
+// environment) when none was set.
+func FromContext(ctx context.Context) string {
+	env, _ := ctx.Value(ctxKey{}).(string)
+	return env
 }

@@ -109,9 +109,9 @@ func (s *Store) DeleteWidget(ctx context.Context, id string) error {
 // of the given event type. When property is empty, returns only the total count.
 // When property is a metadata column (url, browser, etc.), queries the column directly.
 // Otherwise, extracts from the JSON properties field.
-func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error) {
+func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, env, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error) {
 	if property == "" {
-		return s.widgetCount(ctx, projectID, eventName, window)
+		return s.widgetCount(ctx, projectID, env, eventName, window)
 	}
 
 	var q string
@@ -122,7 +122,7 @@ func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, eventName, p
 				SELECT %s AS val
 				FROM (
 					SELECT %s FROM events
-					WHERE project_id = ? AND name = ?
+					WHERE project_id = ? AND (? = '' OR environment = ?) AND name = ?
 					ORDER BY occurred_at DESC
 					LIMIT ?
 				)
@@ -141,7 +141,7 @@ func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, eventName, p
 				SELECT json_extract(properties, '$.%s') AS val
 				FROM (
 					SELECT properties FROM events
-					WHERE project_id = ? AND name = ?
+					WHERE project_id = ? AND (? = '' OR environment = ?) AND name = ?
 					ORDER BY occurred_at DESC
 					LIMIT ?
 				)
@@ -152,7 +152,7 @@ func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, eventName, p
 			LIMIT ?`, property)
 	}
 
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, eventName, window, limit)
+	rows, err := s.rdb.QueryContext(ctx, q, projectID, env, env, eventName, window, limit)
 	if err != nil {
 		return nil, fmt.Errorf("widget breakdown: %w", err)
 	}
@@ -169,10 +169,10 @@ func (s *ReadStore) WidgetBreakdown(ctx context.Context, projectID, eventName, p
 	return results, rows.Err()
 }
 
-func (s *ReadStore) widgetCount(ctx context.Context, projectID, eventName string, window int) ([]domain.PropertyBreakdown, error) {
-	const q = `SELECT COUNT(*) FROM (SELECT 1 FROM events WHERE project_id = ? AND name = ? ORDER BY occurred_at DESC LIMIT ?)`
+func (s *ReadStore) widgetCount(ctx context.Context, projectID, env, eventName string, window int) ([]domain.PropertyBreakdown, error) {
+	const q = `SELECT COUNT(*) FROM (SELECT 1 FROM events WHERE project_id = ? AND (? = '' OR environment = ?) AND name = ? ORDER BY occurred_at DESC LIMIT ?)`
 	var count int64
-	if err := s.rdb.QueryRowContext(ctx, q, projectID, eventName, window).Scan(&count); err != nil {
+	if err := s.rdb.QueryRowContext(ctx, q, projectID, env, env, eventName, window).Scan(&count); err != nil {
 		return nil, fmt.Errorf("widget count: %w", err)
 	}
 	return []domain.PropertyBreakdown{{Value: "_total", Count: count}}, nil

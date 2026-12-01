@@ -100,7 +100,7 @@ func buildSegmentRuleClause(rules []domain.SegmentRule) (clause string, args []a
 }
 
 // FunnelSegmentData returns distinct field values present in the events for a project.
-func (s *ReadStore) FunnelSegmentData(ctx context.Context, projectID string) (domain.FunnelSegments, error) {
+func (s *ReadStore) FunnelSegmentData(ctx context.Context, projectID, env string) (domain.FunnelSegments, error) {
 	var out domain.FunnelSegments
 
 	// Column names are interpolated into SQL, so guard against any caller ever
@@ -112,8 +112,8 @@ func (s *ReadStore) FunnelSegmentData(ctx context.Context, projectID string) (do
 		if !allowedDistinctCols[col] {
 			return nil, fmt.Errorf("FunnelSegmentData: disallowed column %q", col)
 		}
-		q := fmt.Sprintf(`SELECT DISTINCT %s FROM events WHERE project_id = ? AND %s IS NOT NULL AND %s != '' ORDER BY %s`, col, col, col, col)
-		rows, err := s.rdb.QueryContext(ctx, q, projectID)
+		q := fmt.Sprintf(`SELECT DISTINCT %s FROM events WHERE project_id = ? AND (? = '' OR environment = ?) AND %s IS NOT NULL AND %s != '' ORDER BY %s`, col, col, col, col)
+		rows, err := s.rdb.QueryContext(ctx, q, projectID, env, env)
 		if err != nil {
 			return nil, err
 		}

@@ -317,14 +317,14 @@ func (s *Server) registerRoutes() {
 
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/abtests", s.requireSession(s.abtests.List))
 	s.mux.HandleFunc("POST /api/v1/projects/{id}/abtests", s.requireSession(s.abtests.Create))
-	s.mux.HandleFunc("GET /api/v1/projects/{id}/abtests/{abid}/analysis", s.requireSession(s.abtests.Analysis))
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/abtests/{abid}/analysis", s.requireSession(s.withEnvironment("handleABTestAnalysis", s.abtests.Analysis)))
 
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/widgets", s.requireSession(s.widgets.List))
 	s.mux.HandleFunc("POST /api/v1/projects/{id}/widgets", s.requireSession(s.widgets.Create))
 	s.mux.HandleFunc("PUT /api/v1/projects/{id}/widgets/{wid}", s.requireSession(s.widgets.Update))
 	s.mux.HandleFunc("DELETE /api/v1/projects/{id}/widgets/{wid}", s.requireSession(s.widgets.Delete))
-	s.mux.HandleFunc("GET /api/v1/projects/{id}/widgets/{wid}/breakdown", s.requireSession(s.widgets.Breakdown))
-	s.mux.HandleFunc("GET /api/v1/projects/{id}/widgets/breakdowns", s.requireSession(s.widgets.BatchBreakdowns))
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/widgets/{wid}/breakdown", s.requireSession(s.withEnvironment("handleWidgetBreakdown", s.widgets.Breakdown)))
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/widgets/breakdowns", s.requireSession(s.withEnvironment("handleBatchBreakdowns", s.widgets.BatchBreakdowns)))
 
 	// Sessions
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/sessions", s.requireSession(s.handleListSessions))

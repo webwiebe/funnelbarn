@@ -400,9 +400,32 @@ func TestFunnelSegmentData(t *testing.T) {
 	s := newTestStore(t)
 	p, _ := s.CreateProject(ctx, "FunnelSeg", "funnelseg")
 
-	segs, err := s.FunnelSegmentData(ctx, p.ID)
+	segs, err := s.FunnelSegmentData(ctx, p.ID, "")
 	require.NoError(t, err)
 	require.Empty(t, segs.DeviceTypes) // no events
+}
+
+func TestFunnelSegmentData_FiltersByEnvironment(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	p, _ := s.CreateProject(ctx, "FunnelSegEnv", "funnelsegenv")
+	now := time.Now().UTC().Truncate(time.Second)
+	for i, c := range []struct{ env, browser string }{{"production", "Chrome"}, {"staging", "Firefox"}} {
+		require.NoError(t, s.InsertEvent(ctx, domain.Event{
+			ID: randomHex(t) + string(rune('a'+i)), ProjectID: p.ID, SessionID: "s1", Name: "view",
+			Environment: c.env, Browser: c.browser, DeviceType: "desktop", CountryCode: "NL",
+			IngestID: "ing-" + randomHex(t) + string(rune('a'+i)), OccurredAt: now,
+		}))
+	}
+	all, err := s.FunnelSegmentData(ctx, p.ID, "")
+	require.NoError(t, err)
+	require.Equal(t, []string{"Chrome", "Firefox"}, all.Browsers)
+	stg, err := s.FunnelSegmentData(ctx, p.ID, "staging")
+	require.NoError(t, err)
+	require.Equal(t, []string{"Firefox"}, stg.Browsers)
+	none, err := s.FunnelSegmentData(ctx, p.ID, "test")
+	require.NoError(t, err)
+	require.Empty(t, none.Browsers)
 }
 
 func TestDistinctEventProperties(t *testing.T) {

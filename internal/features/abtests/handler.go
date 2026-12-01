@@ -8,6 +8,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/wiebe-xyz/funnelbarn/internal/environment"
 	"github.com/wiebe-xyz/funnelbarn/internal/httpx"
 	"github.com/wiebe-xyz/funnelbarn/internal/stats"
 	"github.com/wiebe-xyz/funnelbarn/internal/timerange"
@@ -19,7 +20,7 @@ type API interface {
 	CreateABTest(ctx context.Context, t ABTest) (ABTest, error)
 	ListABTests(ctx context.Context, projectID string) ([]ABTest, error)
 	GetABTest(ctx context.Context, id string) (ABTest, error)
-	AnalyzeABTest(ctx context.Context, t ABTest, from, to time.Time) ([]ABTestResult, error)
+	AnalyzeABTest(ctx context.Context, t ABTest, env string, from, to time.Time) ([]ABTestResult, error)
 }
 
 var _ API = (*Service)(nil)
@@ -143,7 +144,7 @@ func (h *Handler) Analysis(w http.ResponseWriter, r *http.Request) {
 		attribute.String("abtest.conversion_event", test.ConversionEvent),
 	)
 	defer span.End()
-	results, err := h.svc.AnalyzeABTest(ctx, test, from, to)
+	results, err := h.svc.AnalyzeABTest(ctx, test, environment.FromContext(r.Context()), from, to)
 	if err != nil {
 		tracing.RecordError(span, err)
 		httpx.MapServiceError(w, err, "handleABTestAnalysis")

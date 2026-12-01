@@ -45,7 +45,7 @@ type FunnelQueries interface {
 	ListFunnels(ctx context.Context, projectID string) ([]domain.Funnel, error)
 	AnalyzeFunnel(ctx context.Context, f domain.Funnel, from, to time.Time, seg *domain.SegmentFilter, rules ...domain.SegmentRule) ([]domain.FunnelStepResult, error)
 	AnalyzeFunnelBreakdown(ctx context.Context, f domain.Funnel, from, to time.Time, seg *domain.SegmentFilter, property string, rules ...domain.SegmentRule) ([]domain.FunnelBreakdownGroup, error)
-	FunnelSegmentData(ctx context.Context, projectID string) (domain.FunnelSegments, error)
+	FunnelSegmentData(ctx context.Context, projectID, env string) (domain.FunnelSegments, error)
 	SessionsAtStep(ctx context.Context, f domain.Funnel, stepOrder int, from, to time.Time, limit int, rules ...domain.SegmentRule) ([]string, error)
 }
 

@@ -11,7 +11,7 @@ import (
 type Queries interface {
 	WidgetByID(ctx context.Context, id string) (Widget, error)
 	ListWidgets(ctx context.Context, projectID string) ([]Widget, error)
-	WidgetBreakdown(ctx context.Context, projectID, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error)
+	WidgetBreakdown(ctx context.Context, projectID, env, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error)
 }
 
 // Commands is the write side of the widget store.
@@ -68,6 +68,6 @@ func (svc *Service) DeleteWidget(ctx context.Context, id string) error {
 	return svc.store.DeleteWidget(ctx, id)
 }
 
-func (svc *Service) WidgetBreakdown(ctx context.Context, projectID, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error) {
-	return svc.store.WidgetBreakdown(ctx, projectID, eventName, property, window, limit)
+func (svc *Service) WidgetBreakdown(ctx context.Context, projectID, env, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error) {
+	return svc.store.WidgetBreakdown(ctx, projectID, env, eventName, property, window, limit)
 }

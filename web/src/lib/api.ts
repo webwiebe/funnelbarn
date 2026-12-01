@@ -33,6 +33,12 @@ export interface LoginRequest {
   password: string
 }
 
+// environmentQuery is the query string of a read that filters by environment;
+// an empty environment keeps every environment.
+function environmentQuery(environment?: string): string {
+  return environment ? `?environment=${encodeURIComponent(environment)}` : ''
+}
+
 export const api = {
   getClientConfig: () =>
     request<ClientConfig>('/api/v1/client-config'),
@@ -92,8 +98,8 @@ export const api = {
     const qs = params.toString()
     return request<FunnelAnalysis>(`/api/v1/projects/${projectId}/funnels/${funnelId}/analysis${qs ? `?${qs}` : ''}`)
   },
-  getFunnelSegments: (projectId: string, funnelId: string) =>
-    request<FunnelSegments>(`/api/v1/projects/${projectId}/funnels/${funnelId}/segments`),
+  getFunnelSegments: (projectId: string, funnelId: string, environment?: string) =>
+    request<FunnelSegments>(`/api/v1/projects/${projectId}/funnels/${funnelId}/segments${environmentQuery(environment)}`),
 
   updateFunnel: (projectId: string, funnelId: string, data: { name: string; description?: string; scope?: FunnelScope; conversion_window_seconds?: number; steps: FunnelStepInput[] }) =>
     request<Funnel>(`/api/v1/projects/${projectId}/funnels/${funnelId}`, {
@@ -289,13 +295,13 @@ export const api = {
   deleteWidget: (projectId: string, widgetId: string) =>
     request<void>(`/api/v1/projects/${projectId}/widgets/${widgetId}`, { method: 'DELETE' }),
 
-  getWidgetBreakdown: (projectId: string, widgetId: string) =>
+  getWidgetBreakdown: (projectId: string, widgetId: string, environment?: string) =>
     request<{ widget: DashboardWidget; breakdown: PropertyBreakdown[]; window: number }>(
-      `/api/v1/projects/${projectId}/widgets/${widgetId}/breakdown`
+      `/api/v1/projects/${projectId}/widgets/${widgetId}/breakdown${environmentQuery(environment)}`
     ),
 
-  getBatchBreakdowns: (projectId: string) =>
-    request<{ results: WidgetBreakdownResult[] }>(`/api/v1/projects/${projectId}/widgets/breakdowns`),
+  getBatchBreakdowns: (projectId: string, environment?: string) =>
+    request<{ results: WidgetBreakdownResult[] }>(`/api/v1/projects/${projectId}/widgets/breakdowns${environmentQuery(environment)}`),
 
   // Session distributions (for segment charts)
   getSessionDistributions: (projectId: string, environment?: string) =>

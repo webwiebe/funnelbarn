@@ -49,7 +49,7 @@ type Funnels interface {
 	DeleteFunnel(ctx context.Context, id string) error
 	AnalyzeFunnel(ctx context.Context, f domain.Funnel, from, to time.Time, seg *domain.SegmentFilter, rules ...domain.SegmentRule) ([]domain.FunnelStepResult, error)
 	AnalyzeFunnelBreakdown(ctx context.Context, f domain.Funnel, from, to time.Time, seg *domain.SegmentFilter, property string, rules ...domain.SegmentRule) ([]domain.FunnelBreakdownGroup, error)
-	FunnelSegmentData(ctx context.Context, projectID string) (domain.FunnelSegments, error)
+	FunnelSegmentData(ctx context.Context, projectID, env string) (domain.FunnelSegments, error)
 }
 
 // Flags is the interface for feature flag operations.

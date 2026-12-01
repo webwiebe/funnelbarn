@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/wiebe-xyz/funnelbarn/internal/domain"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/abtests"
 	"github.com/wiebe-xyz/funnelbarn/internal/repository/repotest"
 )
@@ -78,7 +79,7 @@ func TestStore_AnalyzeABTest_EmptyHasTwoArms(t *testing.T) {
 	require.NoError(t, err)
 
 	now := time.Now().UTC()
-	results, err := ab.AnalyzeABTest(ctx, test, now.Add(-time.Hour), now.Add(time.Hour))
+	results, err := ab.AnalyzeABTest(ctx, test, "", now.Add(-time.Hour), now.Add(time.Hour))
 	require.NoError(t, err)
 	require.Len(t, results, 2)
 	assert.Equal(t, "control", results[0].Variant)
@@ -91,8 +92,43 @@ func TestStore_AnalyzeABTest_RejectsBadFilter(t *testing.T) {
 	ab := abtests.NewStore(s.DB(), s.ReadDB())
 
 	now := time.Now().UTC()
-	_, err := ab.AnalyzeABTest(ctx, abtests.ABTest{ControlFilter: "{not json"}, now.Add(-time.Hour), now)
+	_, err := ab.AnalyzeABTest(ctx, abtests.ABTest{ControlFilter: "{not json"}, "", now.Add(-time.Hour), now)
 	require.Error(t, err)
-	_, err = ab.AnalyzeABTest(ctx, abtests.ABTest{VariantFilter: "{not json"}, now.Add(-time.Hour), now)
+	_, err = ab.AnalyzeABTest(ctx, abtests.ABTest{VariantFilter: "{not json"}, "", now.Add(-time.Hour), now)
 	require.Error(t, err)
+}
+
+func TestStore_AnalyzeABTest_FiltersByEnvironment(t *testing.T) {
+	ctx := context.Background()
+	s := repotest.Open(t)
+	ab := abtests.NewStore(s.DB(), s.ReadDB())
+	p, err := s.CreateProject(ctx, "ABEnv", "ab-env")
+	require.NoError(t, err)
+	test, err := ab.CreateABTest(ctx, abtests.ABTest{ProjectID: p.ID, Name: "T", Status: "running", ConversionEvent: "purchase"})
+	require.NoError(t, err)
+
+	now := time.Now().UTC()
+	n := 0
+	add := func(env, session, name string) {
+		n++
+		require.NoError(t, s.InsertEvent(ctx, domain.Event{
+			ID: "ev" + string(rune('a'+n)), ProjectID: p.ID, SessionID: session, Name: name, Environment: env,
+			IngestID: "ing" + string(rune('a'+n)), OccurredAt: now,
+		}))
+	}
+	add("production", "s1", "page_view")
+	add("production", "s1", "purchase")
+	add("staging", "s2", "page_view")
+	add("staging", "s3", "page_view")
+
+	for _, c := range []struct {
+		env               string
+		total, conversion int64
+	}{{"", 3, 1}, {"production", 1, 1}, {"staging", 2, 0}, {"test", 0, 0}} {
+		res, err := ab.AnalyzeABTest(ctx, test, c.env, now.Add(-time.Hour), now.Add(time.Hour))
+		require.NoError(t, err)
+		require.Len(t, res, 2)
+		assert.Equal(t, c.total, res[0].Total, "total env=%q", c.env)
+		assert.Equal(t, c.conversion, res[0].Conversions, "conversions env=%q", c.env)
+	}
 }

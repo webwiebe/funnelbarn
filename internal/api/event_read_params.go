@@ -86,3 +86,16 @@ func (s *Server) environmentParam(w http.ResponseWriter, r *http.Request, projec
 	}
 	return env, true
 }
+
+// withEnvironment resolves the environment query parameter of a project read
+// before the handler runs and hands it on through the request context
+// (environment.FromContext). It serves reads implemented in feature packages.
+func (s *Server) withEnvironment(op string, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		env, ok := s.environmentParam(w, r, r.PathValue("id"), op)
+		if !ok {
+			return
+		}
+		h(w, r.WithContext(environment.WithContext(r.Context(), env)))
+	}
+}

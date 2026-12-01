@@ -173,7 +173,7 @@ func TestFunnelService_FunnelSegmentData(t *testing.T) {
 	require.NoError(t, err)
 
 	// With no events, segment data should be empty but not error.
-	segs, err := funnelSvc.FunnelSegmentData(ctx, p.ID)
+	segs, err := funnelSvc.FunnelSegmentData(ctx, p.ID, "")
 	require.NoError(t, err)
 	require.Empty(t, segs.DeviceTypes)
 	require.Empty(t, segs.Browsers)
