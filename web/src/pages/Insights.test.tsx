@@ -119,14 +119,14 @@ describe('Insights', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Top Pages')).toBeInTheDocument())
     expect(screen.getByText('/home')).toBeInTheDocument()
-    expect(mockApi.getBatchBreakdowns).toHaveBeenCalledWith('p1')
+    expect(mockApi.getBatchBreakdowns).toHaveBeenCalledWith('p1', undefined)
   })
 
   it('renders the visitor breakdown from session distributions', async () => {
     renderPage()
     await waitFor(() => expect(screen.getByText(/visitor breakdown/i)).toBeInTheDocument())
     expect(screen.getByText('desktop')).toBeInTheDocument()
-    expect(mockApi.getSessionDistributions).toHaveBeenCalledWith('p1')
+    expect(mockApi.getSessionDistributions).toHaveBeenCalledWith('p1', undefined)
   })
 
   it('shows the empty state when there are no widgets', async () => {

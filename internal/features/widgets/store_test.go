@@ -88,7 +88,7 @@ func TestWidgetBreakdown_TotalCount(t *testing.T) {
 	}
 
 	// Empty property → total count only.
-	res, err := ws.WidgetBreakdown(ctx, p.ID, "signup", "", 100, 10)
+	res, err := ws.WidgetBreakdown(ctx, p.ID, "", "signup", "", 100, 10)
 	require.NoError(t, err)
 	require.Len(t, res, 1)
 	assert.Equal(t, "_total", res[0].Value)
@@ -115,7 +115,7 @@ func TestWidgetBreakdown_MetadataColumn(t *testing.T) {
 		require.NoError(t, s.InsertEvent(ctx, e))
 	}
 
-	res, err := ws.WidgetBreakdown(ctx, p.ID, "page_view", "browser", 100, 10)
+	res, err := ws.WidgetBreakdown(ctx, p.ID, "", "page_view", "browser", 100, 10)
 	require.NoError(t, err)
 	require.NotEmpty(t, res)
 	// Chrome (2) should rank first.
@@ -143,7 +143,7 @@ func TestWidgetBreakdown_JSONProperty(t *testing.T) {
 		require.NoError(t, s.InsertEvent(ctx, e))
 	}
 
-	res, err := ws.WidgetBreakdown(ctx, p.ID, "signup", "plan", 100, 10)
+	res, err := ws.WidgetBreakdown(ctx, p.ID, "", "signup", "plan", 100, 10)
 	require.NoError(t, err)
 	require.NotEmpty(t, res)
 	assert.Equal(t, "pro", res[0].Value)
@@ -156,7 +156,7 @@ func TestWidgetBreakdown_InvalidPropertyName(t *testing.T) {
 	ws := widgets.NewStore(s.DB(), s.ReadDB())
 	p, _ := s.CreateProject(ctx, "WB", "wb-invalid")
 
-	_, err := ws.WidgetBreakdown(ctx, p.ID, "signup", "bad name!", 100, 10)
+	_, err := ws.WidgetBreakdown(ctx, p.ID, "", "signup", "bad name!", 100, 10)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid property name")
 }
@@ -167,4 +167,41 @@ func randomHex(t *testing.T) string {
 	id, err := idgen.UUID()
 	require.NoError(t, err)
 	return id[:8]
+}
+
+func TestWidgetBreakdown_FiltersByEnvironment(t *testing.T) {
+	ctx := context.Background()
+	s := repotest.Open(t)
+	ws := widgets.NewStore(s.DB(), s.ReadDB())
+	p, _ := s.CreateProject(ctx, "WEnv", "wenv")
+
+	now := time.Now().UTC().Truncate(time.Second)
+	for i, c := range []struct{ env, browser string }{
+		{"production", "Chrome"}, {"production", "Chrome"}, {"staging", "Firefox"},
+	} {
+		require.NoError(t, s.InsertEvent(ctx, domain.Event{
+			ID: randomHex(t) + string(rune('a'+i)), ProjectID: p.ID, SessionID: "s1", Name: "view",
+			Environment: c.env, Browser: c.browser,
+			IngestID: "ing-" + randomHex(t) + string(rune('a'+i)), OccurredAt: now,
+		}))
+	}
+
+	for _, c := range []struct {
+		env  string
+		want int64
+	}{{"", 3}, {"production", 2}, {"staging", 1}, {"test", 0}} {
+		total, err := ws.WidgetBreakdown(ctx, p.ID, c.env, "view", "", 100, 10)
+		require.NoError(t, err)
+		require.Len(t, total, 1)
+		assert.Equal(t, c.want, total[0].Count, "total env=%q", c.env)
+	}
+
+	byBrowser, err := ws.WidgetBreakdown(ctx, p.ID, "staging", "view", "browser", 100, 10)
+	require.NoError(t, err)
+	require.Len(t, byBrowser, 1)
+	assert.Equal(t, "Firefox", byBrowser[0].Value)
+
+	byProp, err := ws.WidgetBreakdown(ctx, p.ID, "production", "view", "plan", 100, 10)
+	require.NoError(t, err)
+	assert.Empty(t, byProp)
 }

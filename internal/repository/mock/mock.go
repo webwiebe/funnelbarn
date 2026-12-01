@@ -358,7 +358,7 @@ func (s *Store) AnalyzeFunnelBreakdown(_ context.Context, _ domain.Funnel, _, _ 
 	return []domain.FunnelBreakdownGroup{}, nil
 }
 
-func (s *Store) FunnelSegmentData(ctx context.Context, projectID string) (domain.FunnelSegments, error) {
+func (s *Store) FunnelSegmentData(ctx context.Context, projectID, env string) (domain.FunnelSegments, error) {
 	return domain.FunnelSegments{}, nil
 }
 

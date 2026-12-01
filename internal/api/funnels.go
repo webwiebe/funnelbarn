@@ -327,13 +327,18 @@ func (s *Server) handleFunnelSegments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	env, ok := s.environmentParam(w, r, projectID, "handleFunnelSegments")
+	if !ok {
+		return
+	}
+
 	ctx, span := tracing.StartSpan(r.Context(), "funnels.segmentData",
 		attribute.String("project.id", projectID),
 		attribute.String("funnel.id", funnelID),
 	)
 	defer span.End()
 
-	segs, err := s.funnels.FunnelSegmentData(ctx, projectID)
+	segs, err := s.funnels.FunnelSegmentData(ctx, projectID, env)
 	if err != nil {
 		tracing.RecordError(span, err)
 		mapServiceError(w, err, "handleFunnelSegments")

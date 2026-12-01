@@ -19,7 +19,7 @@ interface WidgetWithData {
 
 export default function Insights() {
   const { projectId } = useParams<{ projectId?: string }>()
-  const { projects } = useProjects()
+  const { projects, selectedEnvironment } = useProjects()
   const [widgets, setWidgets] = useState<WidgetWithData[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -28,7 +28,7 @@ export default function Insights() {
   const fetchAll = useCallback(async () => {
     if (!projectId) return
     try {
-      const data = await api.getBatchBreakdowns(projectId)
+      const data = await api.getBatchBreakdowns(projectId, selectedEnvironment || undefined)
       // A Go nil slice marshals as null, and `widgets.map` on null is what
       // took the whole Insights page down behind an ErrorBoundary (FUN-8).
       setWidgets(data.results ?? [])
@@ -37,7 +37,7 @@ export default function Insights() {
     } finally {
       setLoading(false)
     }
-  }, [projectId])
+  }, [projectId, selectedEnvironment])
 
   useEffect(() => {
     fetchAll()
@@ -45,10 +45,10 @@ export default function Insights() {
 
   useEffect(() => {
     if (!projectId) return
-    api.getSessionDistributions(projectId)
+    api.getSessionDistributions(projectId, selectedEnvironment || undefined)
       .then((d) => setDistributions(d.distributions ?? {}))
       .catch(() => {})
-  }, [projectId])
+  }, [projectId, selectedEnvironment])
 
   const handleDelete = async (widgetId: string) => {
     if (!projectId) return

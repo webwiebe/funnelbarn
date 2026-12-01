@@ -81,7 +81,7 @@ func TestService_ListGetAnalyze(t *testing.T) {
 	_, err = svc.GetABTest(ctx, "missing")
 	require.ErrorIs(t, err, domain.ErrNotFound)
 
-	results, err := svc.AnalyzeABTest(ctx, got, time.Now().Add(-24*time.Hour), time.Now().Add(time.Hour))
+	results, err := svc.AnalyzeABTest(ctx, got, "", time.Now().Add(-24*time.Hour), time.Now().Add(time.Hour))
 	require.NoError(t, err)
 	assert.Len(t, results, 2)
 }

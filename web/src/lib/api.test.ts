@@ -312,3 +312,17 @@ describe('api.getFunnelStepSessions', () => {
     expect(url).toBe('/api/v1/projects/p1/funnels/f1/steps/2/sessions')
   })
 })
+
+describe('reads that filter by environment', () => {
+  it.each([
+    ['getFunnelSegments', (e?: string) => api.getFunnelSegments('p1', 'f1', e), '/api/v1/projects/p1/funnels/f1/segments'],
+    ['getWidgetBreakdown', (e?: string) => api.getWidgetBreakdown('p1', 'w1', e), '/api/v1/projects/p1/widgets/w1/breakdown'],
+    ['getBatchBreakdowns', (e?: string) => api.getBatchBreakdowns('p1', e), '/api/v1/projects/p1/widgets/breakdowns'],
+  ])('%s sends the environment only when one is set', async (_name, call, path) => {
+    mockFetch(200, {})
+    await call()
+    expect(vi.mocked(globalThis.fetch).mock.calls[0][0]).toBe(path)
+    await call('staging')
+    expect(vi.mocked(globalThis.fetch).mock.calls[1][0]).toBe(`${path}?environment=staging`)
+  })
+})

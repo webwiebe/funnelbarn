@@ -115,7 +115,7 @@ func (s *ReadStore) ListABTests(ctx context.Context, projectID string) ([]ABTest
 }
 
 // AnalyzeABTest counts control vs variant totals and conversions over a time window.
-func (s *ReadStore) AnalyzeABTest(ctx context.Context, t ABTest, from, to time.Time) ([]ABTestResult, error) {
+func (s *ReadStore) AnalyzeABTest(ctx context.Context, t ABTest, env string, from, to time.Time) ([]ABTestResult, error) {
 	type arm struct {
 		name   string
 		filter string
@@ -134,12 +134,12 @@ func (s *ReadStore) AnalyzeABTest(ctx context.Context, t ABTest, from, to time.T
 			}
 		}
 
-		total, err := s.countSessionsWithFilter(ctx, t.ProjectID, f, from, to)
+		total, err := s.countSessionsWithFilter(ctx, t.ProjectID, env, f, from, to)
 		if err != nil {
 			return nil, fmt.Errorf("count %s total: %w", a.name, err)
 		}
 
-		conversions, err := s.countConversionsWithFilter(ctx, t.ProjectID, f, t.ConversionEvent, from, to)
+		conversions, err := s.countConversionsWithFilter(ctx, t.ProjectID, env, f, t.ConversionEvent, from, to)
 		if err != nil {
 			return nil, fmt.Errorf("count %s conversions: %w", a.name, err)
 		}
@@ -160,43 +160,45 @@ func (s *ReadStore) AnalyzeABTest(ctx context.Context, t ABTest, from, to time.T
 }
 
 // countSessionsWithFilter counts distinct sessions where any event matches the filter.
-func (s *ReadStore) countSessionsWithFilter(ctx context.Context, projectID string, f ABTestFilter, from, to time.Time) (int64, error) {
+func (s *ReadStore) countSessionsWithFilter(ctx context.Context, projectID, env string, f ABTestFilter, from, to time.Time) (int64, error) {
 	if f.Property == "" {
-		const q = `SELECT COUNT(DISTINCT session_id) FROM events WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ?`
+		const q = `SELECT COUNT(DISTINCT session_id) FROM events WHERE project_id = ? AND (? = '' OR environment = ?) AND occurred_at >= ? AND occurred_at <= ?`
 		var n int64
-		return n, s.rdb.QueryRowContext(ctx, q, projectID, from, to).Scan(&n)
+		return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, from, to).Scan(&n)
 	}
 	const q = `
 		SELECT COUNT(DISTINCT session_id) FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ?
+		WHERE project_id = ? AND (? = '' OR environment = ?) AND occurred_at >= ? AND occurred_at <= ?
 		  AND json_extract(properties, '$.' || ?) = ?`
 	var n int64
-	return n, s.rdb.QueryRowContext(ctx, q, projectID, from, to, f.Property, f.Value).Scan(&n)
+	return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, from, to, f.Property, f.Value).Scan(&n)
 }
 
 // countConversionsWithFilter counts sessions matching the filter that also fired the conversion event.
-func (s *ReadStore) countConversionsWithFilter(ctx context.Context, projectID string, f ABTestFilter, conversionEvent string, from, to time.Time) (int64, error) {
+func (s *ReadStore) countConversionsWithFilter(ctx context.Context, projectID, env string, f ABTestFilter, conversionEvent string, from, to time.Time) (int64, error) {
 	if f.Property == "" {
 		const q = `
 			SELECT COUNT(DISTINCT session_id) FROM events
-			WHERE project_id = ? AND name = ? AND occurred_at >= ? AND occurred_at <= ?`
+			WHERE project_id = ? AND (? = '' OR environment = ?) AND name = ? AND occurred_at >= ? AND occurred_at <= ?`
 		var n int64
-		return n, s.rdb.QueryRowContext(ctx, q, projectID, conversionEvent, from, to).Scan(&n)
+		return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, conversionEvent, from, to).Scan(&n)
 	}
 	const q = `
 		SELECT COUNT(DISTINCT e1.session_id)
 		FROM events e1
 		JOIN events e2 ON e1.session_id = e2.session_id
 		WHERE e1.project_id = ?
+		  AND (? = '' OR e1.environment = ?)
 		  AND e1.occurred_at >= ? AND e1.occurred_at <= ?
 		  AND json_extract(e1.properties, '$.' || ?) = ?
 		  AND e2.name = ?
-		  AND e2.project_id = ?`
+		  AND e2.project_id = ?
+		  AND (? = '' OR e2.environment = ?)`
 	var n int64
 	err := s.rdb.QueryRowContext(ctx, q,
-		projectID, from, to,
+		projectID, env, env, from, to,
 		f.Property, f.Value,
-		conversionEvent, projectID,
+		conversionEvent, projectID, env, env,
 	).Scan(&n)
 	return n, err
 }

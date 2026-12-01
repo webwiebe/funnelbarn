@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/domain"
+	"github.com/wiebe-xyz/funnelbarn/internal/environment"
 	"github.com/wiebe-xyz/funnelbarn/internal/httpx"
 	"github.com/wiebe-xyz/funnelbarn/internal/tracing"
 )
@@ -19,7 +20,7 @@ type API interface {
 	ListWidgets(ctx context.Context, projectID string) ([]Widget, error)
 	UpdateWidget(ctx context.Context, w Widget) (Widget, error)
 	DeleteWidget(ctx context.Context, id string) error
-	WidgetBreakdown(ctx context.Context, projectID, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error)
+	WidgetBreakdown(ctx context.Context, projectID, env, eventName, property string, window, limit int) ([]domain.PropertyBreakdown, error)
 }
 
 var _ API = (*Service)(nil)
@@ -197,7 +198,7 @@ func (h *Handler) Breakdown(w http.ResponseWriter, r *http.Request) {
 		attribute.Int("limit", limit),
 	)
 
-	breakdown, err := h.svc.WidgetBreakdown(ctx, widget.ProjectID, widget.EventName, widget.Property, window, limit)
+	breakdown, err := h.svc.WidgetBreakdown(ctx, widget.ProjectID, environment.FromContext(r.Context()), widget.EventName, widget.Property, window, limit)
 	if err != nil {
 		tracing.RecordError(span, err)
 		httpx.MapServiceError(w, err, "handleWidgetBreakdown")
@@ -252,7 +253,7 @@ func (h *Handler) BatchBreakdowns(w http.ResponseWriter, r *http.Request) {
 
 	results := make([]widgetResult, 0, len(widgets))
 	for _, widget := range widgets {
-		bd, err := h.svc.WidgetBreakdown(ctx, widget.ProjectID, widget.EventName, widget.Property, 100, 10)
+		bd, err := h.svc.WidgetBreakdown(ctx, widget.ProjectID, environment.FromContext(r.Context()), widget.EventName, widget.Property, 100, 10)
 		if err != nil {
 			bd = []domain.PropertyBreakdown{}
 		}
