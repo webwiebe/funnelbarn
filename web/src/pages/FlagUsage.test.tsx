@@ -44,12 +44,12 @@ const report: FlagUsageReport = {
   flags: [
     {
       flag_id: 'a', flag_key: 'checkout', name: 'Checkout', kind: 'experiment', status: 'active',
-      evaluations_7d: 4, evaluations_30d: 9, daily: new Array(30).fill(0), variants_30d: { on: 9 },
+      evaluations_7d: 4, evaluations_30d: 9, daily: Array.from({ length: 30 }, () => 0), variants_30d: { on: 9 },
       last_evaluated_at: '2026-10-15T08:00:00Z', stale: false,
     },
     {
       flag_id: 'b', flag_key: 'legacy', name: 'Legacy', kind: 'experiment', status: 'active',
-      evaluations_7d: 0, evaluations_30d: 0, daily: new Array(30).fill(0), variants_30d: {}, stale: true,
+      evaluations_7d: 0, evaluations_30d: 0, daily: Array.from({ length: 30 }, () => 0), variants_30d: {}, stale: true,
     },
   ],
 }

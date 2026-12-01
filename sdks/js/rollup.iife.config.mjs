@@ -1,8 +1,9 @@
-import typescript from "@rollup/plugin-typescript";
 import { nodeResolve } from "@rollup/plugin-node-resolve";
 
+// Bundles the compiled ESM output (build:esm runs first). rollup's typescript
+// plugin calls the TypeScript compiler API, which TypeScript 7 no longer exports.
 export default {
-  input: "src/iife.ts",
+  input: "dist/esm/iife.js",
   output: {
     file: "dist/iife/funnelbarn.js",
     format: "iife",
@@ -10,19 +11,5 @@ export default {
     // Make the bundle self-contained (no external deps)
     inlineDynamicImports: true,
   },
-  plugins: [
-    nodeResolve({ browser: true }),
-    typescript({
-      tsconfig: "./tsconfig.json",
-      // Override module settings for IIFE (rollup handles module bundling)
-      compilerOptions: {
-        module: "ESNext",
-        moduleResolution: "bundler",
-        declaration: false,
-        declarationMap: false,
-        sourceMap: false,
-        outDir: undefined,
-      },
-    }),
-  ],
+  plugins: [nodeResolve({ browser: true })],
 };

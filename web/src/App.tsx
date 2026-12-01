@@ -179,7 +179,7 @@ function AppRoutes() {
   const [wizardDismissed, setWizardDismissed] = useState(false)
 
   // Show wizard if user is logged in but has no projects (has_projects === false)
-  const showWizard = user && (user as any).has_projects === false && !wizardDismissed
+  const showWizard = user && user.has_projects === false && !wizardDismissed
 
   return (
     <>
