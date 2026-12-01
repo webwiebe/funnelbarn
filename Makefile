@@ -56,7 +56,7 @@ lint:
 	gofmt -l $$(find . $(FIND_PRUNE) -name '*.go' -print) | { read f; [ -z "$$f" ] || { echo "Unformatted files: $$f"; exit 1; }; }
 	go vet ./...
 	python3 scripts/staticcheck-gate.py
-	pnpm --filter @funnelbarn/web lint && pnpm --filter @funnelbarn/web lint:eslint
+	pnpm --filter @funnelbarn/web typecheck && pnpm --filter @funnelbarn/web lint
 
 regress:
 	go test -race ./internal/api -run 'TestGolden|TestStateSnapshot' -count=1

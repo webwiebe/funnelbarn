@@ -12,7 +12,7 @@ function usage(overrides: Partial<FlagUsage>): FlagUsage {
     status: 'active',
     evaluations_7d: 0,
     evaluations_30d: 0,
-    daily: new Array(30).fill(0),
+    daily: Array.from({ length: 30 }, () => 0),
     variants_30d: {},
     stale: false,
     ...overrides,
@@ -21,7 +21,7 @@ function usage(overrides: Partial<FlagUsage>): FlagUsage {
 
 describe('FlagUsageTable', () => {
   it('shows counts, variant split and no stale badge for a used flag', () => {
-    const daily = new Array(30).fill(0)
+    const daily = Array.from({ length: 30 }, () => 0)
     daily[29] = 12
     render(<FlagUsageTable staleNote="note" flags={[
       usage({ flag_id: 'a', flag_key: 'checkout', name: 'Checkout', evaluations_7d: 12, evaluations_30d: 1234,
@@ -57,7 +57,7 @@ describe('Sparkline', () => {
   })
 
   it('does not divide by zero for an all-zero series', () => {
-    const { container } = render(<Sparkline values={new Array(30).fill(0)} />)
+    const { container } = render(<Sparkline values={Array.from({ length: 30 }, () => 0)} />)
     expect(container.querySelector('polyline')!.getAttribute('points')).not.toContain('NaN')
   })
 })

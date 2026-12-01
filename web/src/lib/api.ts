@@ -24,6 +24,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 export interface User {
   id: string
   username: string
+  // Sent by the session endpoint; false sends a new user to the project wizard.
+  has_projects?: boolean
 }
 
 export interface LoginRequest {

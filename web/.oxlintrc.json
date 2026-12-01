@@ -1,0 +1,39 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "ignorePatterns": ["dist", "node_modules", "dev-dist", "**/*.mjs", "**/*.cjs", "**/*.js"],
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "categories": {
+    "correctness": "warn"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    // Audited off, as eslint had them (2026-12): set-state-in-effect is the
+    // codebase's data-loading pattern (25 hits, each a fetch-then-set or a
+    // reset on prop change). only-export-components (16 hits) only warns that
+    // Vite fast refresh falls back to a full reload for that file in dev; it
+    // is no runtime defect and eslint reported it as a warning, never a gate.
+    "react/set-state-in-effect": "off",
+    "react/only-export-components": "off",
+    "typescript/no-explicit-any": "warn",
+    "no-unused-vars": "error",
+    // Quality ratchet, pinned at the estate target. May only be lowered.
+    "complexity": ["error", 12],
+    "max-lines": ["error", { "max": 500, "skipBlankLines": false, "skipComments": false }],
+
+    // These eleven exist in oxlint but sit outside its default "correctness"
+    // bundle. eslint's js.configs.recommended enforced every one of them, so
+    // they are turned on explicitly to keep them through the swap.
+    "no-var": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "no-fallthrough": "error",
+    "no-empty": "error",
+    "no-case-declarations": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-useless-assignment": "error",
+    "preserve-caught-error": "error"
+  }
+}

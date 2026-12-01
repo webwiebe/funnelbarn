@@ -388,7 +388,7 @@ Note: `rrweb-player` (the pre-built UI widget) is NOT used in favor of a custom 
 - [ ] `go fmt ./...` and `go vet ./...` produce zero output
 - [ ] `npm run build` in `sdks/js/` succeeds, IIFE bundle includes rrweb
 - [ ] `npm run build` and `npm run lint` in `web/` succeed
-- [ ] CI gates pass on PR (go fmt, go vet, staticcheck, tsc, eslint, vitest)
+- [ ] CI gates pass on PR (go fmt, go vet, staticcheck, tsc, oxlint, vitest)
 
 ---
 

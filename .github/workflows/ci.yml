@@ -257,11 +257,15 @@ jobs:
 
       - name: TypeScript typecheck
         working-directory: web
-        run: pnpm lint
+        run: pnpm typecheck
 
-      - name: ESLint
+      - name: Test the oxlint ratchet gate
         working-directory: web
-        run: pnpm lint:eslint
+        run: pnpm lint:oxlint-test
+
+      - name: oxlint (ratchet, baseline 0)
+        working-directory: web
+        run: pnpm lint
 
       - name: Dead code (knip ratchet)
         # Ratchet test blocks; it runs the real knip over throwaway packages.

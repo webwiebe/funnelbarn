@@ -29,6 +29,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidUpdate(_prevProps: Props, prevState: State) {
     if (prevState.pendingReset && this.state.pendingReset && !this.state.hasError) {
+      // Intentional: clears the one-shot reset flag after the retry render, guarded so it runs once.
+      // oxlint-disable-next-line react/no-did-update-set-state
       this.setState({ pendingReset: false })
     }
   }
