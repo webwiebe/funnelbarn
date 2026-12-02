@@ -307,3 +307,30 @@ func TestMissingVariantReports_OncePerIntervalPerFlag(t *testing.T) {
 		t.Fatal("a report after the interval must go out")
 	}
 }
+
+type slowBus struct{ wait map[string]time.Duration }
+
+func (slowBus) Start(context.Context)                                       {}
+func (slowBus) Flush(context.Context) error                                 { return nil }
+func (slowBus) Close(context.Context) error                                 { return nil }
+func (b slowBus) Submit(_ context.Context, c command.Command) time.Duration { return b.wait[c.Kind()] }
+
+func TestSubmitWaitKind_NamesTheCommandThatWaitedLongest(t *testing.T) {
+	ctx, wait := WithSubmitWait(context.Background())
+	if SubmitWaitKind(ctx) != "" || SubmitWaitKind(context.Background()) != "" {
+		t.Fatal("want no kind before any wait")
+	}
+	svc := NewFlagService(newAsyncFlagStore(t)).WithCommands(slowBus{wait: map[string]time.Duration{
+		command.KindEnsureAutoFlag:   80 * time.Millisecond,
+		command.KindRecordEvaluation: 5 * time.Millisecond,
+	}})
+	svc.submit(ctx, command.RecordEvaluation{})
+	svc.submit(ctx, command.EnsureAutoFlag{})
+	svc.submit(ctx, command.RecordEvaluation{})
+	if got := SubmitWaitKind(ctx); got != command.KindEnsureAutoFlag {
+		t.Fatalf("kind = %q, want %q", got, command.KindEnsureAutoFlag)
+	}
+	if wait.Total() != 90*time.Millisecond {
+		t.Fatalf("total = %v", wait.Total())
+	}
+}
