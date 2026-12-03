@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -33,10 +34,43 @@ func (svc *FlagService) WithBackgroundCommands(b command.Bus) *FlagService {
 // SubmitWait accumulates how long one request waited to submit commands. The
 // dispatcher blocks a submitter while its buffer is full and never drops, so
 // this sum is the latency that backpressure added to the request.
-type SubmitWait struct{ ns atomic.Int64 }
+type SubmitWait struct {
+	ns atomic.Int64
+
+	mu      sync.Mutex
+	longest time.Duration
+	kind    string
+}
 
 // Add records one submit wait.
 func (w *SubmitWait) Add(d time.Duration) { w.ns.Add(int64(d)) }
+
+// addKind records one submit wait of command kind and remembers the longest.
+func (w *SubmitWait) addKind(kind string, d time.Duration) {
+	w.Add(d)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if d > w.longest {
+		w.longest, w.kind = d, kind
+	}
+}
+
+// LongestKind returns the command kind of the longest single submit wait, or
+// "" when nothing waited.
+func (w *SubmitWait) LongestKind() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.kind
+}
+
+// SubmitWaitKind returns the command kind that waited longest in this
+// request's context, or "".
+func SubmitWaitKind(ctx context.Context) string {
+	if w, ok := ctx.Value(submitWaitKey{}).(*SubmitWait); ok {
+		return w.LongestKind()
+	}
+	return ""
+}
 
 // Total returns the summed wait.
 func (w *SubmitWait) Total() time.Duration { return time.Duration(w.ns.Load()) }
@@ -60,9 +94,16 @@ func AddSubmitWait(ctx context.Context, d time.Duration) {
 	}
 }
 
+// addWait adds d to the request's SubmitWait under the command kind.
+func (svc *FlagService) addWait(ctx context.Context, kind string, d time.Duration) {
+	if w, ok := ctx.Value(submitWaitKey{}).(*SubmitWait); ok {
+		w.addKind(kind, d)
+	}
+}
+
 // submit queues c and records the wait on the request's SubmitWait.
 func (svc *FlagService) submit(ctx context.Context, c command.Command) {
-	AddSubmitWait(ctx, svc.commands.Submit(ctx, c))
+	svc.addWait(ctx, c.Kind(), svc.commands.Submit(ctx, c))
 }
 
 // submitBookkeeping queues c on the background bus when there is one, and on
@@ -72,7 +113,7 @@ func (svc *FlagService) submitBookkeeping(ctx context.Context, c command.Command
 		svc.submit(ctx, c)
 		return
 	}
-	AddSubmitWait(ctx, svc.background.Submit(ctx, c))
+	svc.addWait(ctx, c.Kind(), svc.background.Submit(ctx, c))
 }
 
 // touchInterval throttles the last_evaluated_at write to at most one per flag

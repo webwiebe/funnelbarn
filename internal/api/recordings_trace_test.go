@@ -318,7 +318,9 @@ func TestKeyedReadRoutes_AreRateLimited(t *testing.T) {
 	for name, call := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, _ := newRecordingServer(t)
-			srv.eventsLimiter.capacity = 2
+			// No refill: on a slow runner the wall clock would hand the third
+			// request a new token and it would pass the limiter.
+			srv.eventsLimiter.capacity, srv.eventsLimiter.rate = 2, 0
 			for i := 0; i < 2; i++ {
 				if w := call(srv); w.Code != http.StatusUnauthorized {
 					t.Fatalf("request %d: want 401 within the budget, got %d", i+1, w.Code)

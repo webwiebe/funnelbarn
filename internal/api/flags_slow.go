@@ -11,6 +11,7 @@ import (
 
 	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
+	"github.com/wiebe-xyz/funnelbarn/internal/service"
 )
 
 // Slow-evaluate thresholds (specs/012-cqrs-read-write-split/spec.md, "Async
@@ -151,6 +152,7 @@ func (s *Server) reportEvaluate(ctx context.Context, span trace.Span, projectID,
 		"read_ms", ms(p.read),
 		"eval_ms", ms(p.eval),
 		"submit_wait_ms", ms(submitWait),
+		"submit_wait_kind", service.SubmitWaitKind(ctx),
 		"pool_wait_ms", ms(poolWait),
 		"request_id", RequestIDFromContext(ctx),
 	)
