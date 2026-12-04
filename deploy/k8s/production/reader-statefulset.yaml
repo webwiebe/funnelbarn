@@ -219,7 +219,10 @@ spec:
             cpu: 100m
             memory: 128Mi
           limits:
-            cpu: 500m
+            # As on the writer (#610): at 500m a burst used the quota and froze
+            # the reader for the rest of the CFS period, about 67 ms per
+            # throttled period, which evaluates saw as a 63 to 84 ms stall.
+            cpu: 1500m
             memory: 256Mi
         # Keeps serving while Traefik drops this pod from its endpoints: without
         # it a pod being replaced refuses connections for a moment, and Traefik
