@@ -24,7 +24,7 @@ Every Kubernetes container declares resource requests and limits plus health pro
 | Claim | Source | Tree |
 |---|---|---|
 | Both probes use `/api/v1/health` | Original task | Readers use `/api/v1/ready` for readiness (`reader-statefulset.yaml` in each environment) |
-| Production writer requests 100m CPU and 64Mi memory, limits 500m and 256Mi | Original task example | Production writer requests 128Mi and limits 1500m CPU since #610 (`deploy/k8s/production/deployment.yaml`); staging limits 128Mi, testing limits 250m CPU and 128Mi |
+| Production writer requests 100m CPU and 64Mi memory, limits 500m and 256Mi | Original task example | Production writer requests 128Mi and limits 1500m CPU since #610 (`deploy/k8s/production/deployment.yaml`), and each production reader limits 1500m CPU since #610 (`deploy/k8s/production/reader-statefulset.yaml`); staging limits 128Mi, testing limits 250m CPU and 128Mi |
 | Production applies a `pvc.yaml` with its kustomization | Original task | Production does not declare its data claim since #612: the kustomization has no `pvc.yaml`, the workloads reference `funnelbarn-data-ssd2` (owned by k3s-infra#213) and the old `funnelbarn-data` claim is left alone (`deploy/RUNBOOK.md`, "Volumes and queue in production"); staging and testing still apply their own `pvc.yaml` |
 | Three deployment files, one per environment | Original task | Each environment also has `reader-statefulset.yaml` and `web-deployment.yaml`, and production adds `ingressroute-f-wildcard.yaml` |
 | The runbook has 6 sections | Acceptance criteria | `deploy/RUNBOOK.md` has sections 1 to 6 plus 2b, 2d and 4b; there is no section 2c heading at level 2 (it is a level 3 heading under 2b) |
