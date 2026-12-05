@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/domain"
+	"github.com/wiebe-xyz/funnelbarn/internal/propmatch"
 )
 
 // TopEventNamesFiltered is TopEventNames with the extra EventCountFilter conditions.
@@ -78,11 +79,9 @@ func eventCountWhere(f domain.EventCountFilter) (string, []any) {
 		sql += " AND COALESCE(device_type,'') != 'bot'"
 	}
 	if f.PropKey != "" {
-		// json_extract returns 1 or 0 for JSON booleans and a number for JSON
-		// numbers, so compare booleans by json_type and everything else as text.
-		sql += ` AND (json_type(properties, '$.' || ?) IN ('true','false') AND json_type(properties, '$.' || ?) = ?
-			OR (json_type(properties, '$.' || ?) NOT IN ('true','false') AND CAST(json_extract(properties, '$.' || ?) AS TEXT) = ?))`
-		args = append(args, f.PropKey, f.PropKey, f.PropValue, f.PropKey, f.PropKey, f.PropValue)
+		clause, clauseArgs := propmatch.Equals("properties", f.PropKey, f.PropValue)
+		sql += " AND " + clause
+		args = append(args, clauseArgs...)
 	}
 	return sql, args
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/domain"
+	"github.com/wiebe-xyz/funnelbarn/internal/propmatch"
 )
 
 // CreateFunnel inserts a funnel with its steps.
@@ -283,8 +284,9 @@ func stepFilterClause(q string, args []any, step domain.FunnelStep) (string, []a
 		if !domain.ValidBreakdownProperty(filter.Property) {
 			continue
 		}
-		q += fmt.Sprintf(" AND json_extract(e.properties, '$.%s') = ?", filter.Property)
-		args = append(args, filter.Value)
+		clause, clauseArgs := propmatch.Equals("e.properties", filter.Property, filter.Value)
+		q += " AND " + clause
+		args = append(args, clauseArgs...)
 	}
 	return q, args
 }

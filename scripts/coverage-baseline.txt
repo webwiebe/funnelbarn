@@ -26,6 +26,7 @@ internal/ingest/pipeline	70
 internal/maintenance	87
 internal/mcp	87
 internal/metrics	88
+internal/propmatch	100
 internal/queue	100
 internal/repository	74
 internal/repository/repotest	80
