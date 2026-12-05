@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -37,13 +38,19 @@ func (s *ReadStore) AgentEvents(ctx context.Context, projectID string, names []s
 		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ?
 		  AND name IN (?` + strings.Repeat(",?", len(names)-1) + `)
 		ORDER BY occurred_at, rowid`
+	start := time.Now()
 	rows, err := s.rdb.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	var out []AgentEvent
+	var firstRow, decode time.Duration
+	var propBytes int
 	for rows.Next() {
+		if len(out) == 0 {
+			firstRow = time.Since(start)
+		}
 		var e AgentEvent
 		var props string
 		if err := rows.Scan(&e.Name, &e.OccurredAt, &e.SessionID, &e.UserIDHash, &props); err != nil {
@@ -51,9 +58,16 @@ func (s *ReadStore) AgentEvents(ctx context.Context, projectID string, names []s
 		}
 		e.Properties = map[string]any{}
 		if props != "" {
+			began := time.Now()
 			_ = json.Unmarshal([]byte(props), &e.Properties)
+			decode += time.Since(began)
+			propBytes += len(props)
 		}
 		out = append(out, e)
 	}
+	// The stages of the read, so a slow report shows where its time went (#630).
+	slog.InfoContext(ctx, "agent events read", "rows", len(out), "props_bytes", propBytes,
+		"first_row_ms", firstRow.Milliseconds(), "total_ms", time.Since(start).Milliseconds(),
+		"decode_ms", decode.Milliseconds())
 	return out, rows.Err()
 }

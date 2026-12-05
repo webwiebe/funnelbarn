@@ -78,6 +78,7 @@ func (s *Service) Scoreboard(ctx context.Context, projectID string, from, to tim
 	if err != nil {
 		return AgentScoreboard{}, err
 	}
+	defer logComputed(ctx, "scoreboard", time.Now())
 	sc := &scorer{m: m, from: from, to: to, now: s.now()}
 	sc.scoreDeploys()
 	sc.scoreMerges()
