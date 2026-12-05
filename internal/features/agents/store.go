@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -22,6 +24,26 @@ func NewStore(_, rdb *sql.DB) *ReadStore {
 	return &ReadStore{rdb: rdb}
 }
 
+var eventName = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// agentEventsQuery builds the read with the names as literals. SQLite uses the
+// partial index idx_events_agent_report (migration 00044) only when it can see
+// which names are asked for, and bound parameters hide them (#630).
+func agentEventsQuery(names []string) (string, error) {
+	quoted := make([]string, len(names))
+	for i, n := range names {
+		if !eventName.MatchString(n) {
+			return "", fmt.Errorf("agent events: %q is not an event name", n)
+		}
+		quoted[i] = "'" + n + "'"
+	}
+	return `SELECT name, occurred_at, session_id, COALESCE(user_id_hash, ''), COALESCE(properties, '')
+		FROM events
+		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ?
+		  AND name IN (` + strings.Join(quoted, ",") + `)
+		ORDER BY occurred_at, rowid`, nil
+}
+
 // AgentEvents returns the project's events named in names that occurred in
 // [from, to], oldest first. An event whose properties do not decode keeps an
 // empty property map.
@@ -29,17 +51,12 @@ func (s *ReadStore) AgentEvents(ctx context.Context, projectID string, names []s
 	if len(names) == 0 {
 		return nil, nil
 	}
-	args := []any{projectID, from, to}
-	for _, n := range names {
-		args = append(args, n)
+	q, err := agentEventsQuery(names)
+	if err != nil {
+		return nil, err
 	}
-	q := `SELECT name, occurred_at, session_id, COALESCE(user_id_hash, ''), COALESCE(properties, '')
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ?
-		  AND name IN (?` + strings.Repeat(",?", len(names)-1) + `)
-		ORDER BY occurred_at, rowid`
 	start := time.Now()
-	rows, err := s.rdb.QueryContext(ctx, q, args...)
+	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to)
 	if err != nil {
 		return nil, err
 	}

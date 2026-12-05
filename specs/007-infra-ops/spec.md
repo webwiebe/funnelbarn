@@ -3,7 +3,7 @@
 **Spec**: `specs/007-infra-ops/`
 **Status**: Shipped
 **Last verified against the tree**: 2026-10-17 at `ea1b0e6`
-**Issues**: #610, #628
+**Issues**: #610, #628, #630
 **Principles touched**: VIII
 
 ## Purpose
@@ -20,6 +20,7 @@ Every Kubernetes container declares resource requests and limits plus health pro
 - **FR-006**: `deploy/RUNBOOK.md` MUST cover backup and restore, production deploy, rollback, database inspection, log access and emergency shutdown. Issues: none. [inferred]
 - **FR-007**: Production writer and reader pods MUST carry the label `resources.wiebe.xyz/keep-requests: allow`, so the cluster's `lower-cpu-requests` Kyverno policy keeps their declared CPU request. Issues: #610.
 - **FR-008**: The production writer memory limit MUST be at least 1Gi: the page cache counts against it, and every MCP read runs on the writer under the reader's 30 s forward timeout. Issues: #628.
+- **FR-009**: The agent reports (`agents_scoreboard`, `agents_lead_times`) MUST read their events from the covering partial index `idx_events_agent_report` (migration 00044), so a cold cache costs the index pages instead of one table lookup per project event, and MUST log the time of the read, the join and the computation. Issues: #630. Tests: `internal/features/agents/query_plan_test.go::TestAgentEventsQuery_ReadsOnlyTheCoveringIndex`.
 
 ## Drift
 
