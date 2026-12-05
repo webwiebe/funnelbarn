@@ -242,11 +242,11 @@ jobs:
           . "$GITHUB_WORKSPACE/scripts/use-pnpm.sh"
           echo "$GITHUB_WORKSPACE/.tools/corepack-bin" >> "$GITHUB_PATH"
           if [ -d "$GITHUB_WORKSPACE/.tools/corepack/node_modules/.bin" ]; then echo "$GITHUB_WORKSPACE/.tools/corepack/node_modules/.bin" >> "$GITHUB_PATH"; fi
+      # No pnpm cache: the store on the build host is shared by every runner and
+      # persists between runs, so caching it only copies it up and down (#624).
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
@@ -296,11 +296,11 @@ jobs:
           . "$GITHUB_WORKSPACE/scripts/use-pnpm.sh"
           echo "$GITHUB_WORKSPACE/.tools/corepack-bin" >> "$GITHUB_PATH"
           if [ -d "$GITHUB_WORKSPACE/.tools/corepack/node_modules/.bin" ]; then echo "$GITHUB_WORKSPACE/.tools/corepack/node_modules/.bin" >> "$GITHUB_PATH"; fi
+      # No pnpm cache: the store on the build host is shared by every runner and
+      # persists between runs, so caching it only copies it up and down (#624).
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: 'pnpm'
-          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
