@@ -104,7 +104,9 @@ var queueKeys = []string{
 }
 
 func TestReaderTrafficSurvivesAStoppedWriter(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A hang guard only: each step below waits for its own result. At 30s the
+	// whole flow, under -race on a loaded runner, ran out of time.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	logger := slog.New(slog.DiscardHandler)
 
