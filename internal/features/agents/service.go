@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -140,11 +141,21 @@ func (s *Service) load(ctx context.Context, projectID string, from, to time.Time
 	if to.Sub(from) > agentMaxRange {
 		return nil, &domain.ValidationError{Field: "from", Message: "range is longer than 400 days"}
 	}
+	start := time.Now()
 	events, err := s.q.AgentEvents(ctx, projectID, agentEventNames, from.Add(-agentLookback), to.Add(agentHealthWindow))
 	if err != nil {
 		return nil, fmt.Errorf("load agent events: %w", err)
 	}
-	return buildAgentModel(events), nil
+	read := time.Since(start)
+	m := buildAgentModel(events)
+	slog.InfoContext(ctx, "agent report loaded", "events", len(events),
+		"read_ms", read.Milliseconds(), "model_ms", (time.Since(start) - read).Milliseconds())
+	return m, nil
+}
+
+// logComputed logs how long a report took after its events were loaded.
+func logComputed(ctx context.Context, report string, start time.Time) {
+	slog.InfoContext(ctx, "agent report computed", "report", report, "compute_ms", time.Since(start).Milliseconds())
 }
 
 // LeadTimes reports issue-to-production and PR-to-merge lead times, the
@@ -155,6 +166,7 @@ func (s *Service) LeadTimes(ctx context.Context, projectID string, from, to time
 	if err != nil {
 		return AgentLeadTimes{}, err
 	}
+	defer logComputed(ctx, "lead_times", time.Now())
 	in := func(t time.Time) bool { return !t.Before(from) && !t.After(to) }
 	out := AgentLeadTimes{From: from, To: to, Repo: repo}
 
