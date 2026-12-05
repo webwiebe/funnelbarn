@@ -199,7 +199,7 @@ func TestVolumeDropCheck_RetriesAfterAFailedRead(t *testing.T) {
 	logs := captureDefaultLog(t)
 
 	prev := volumeDropTimeout
-	volumeDropTimeout = time.Nanosecond
+	volumeDropTimeout = -time.Nanosecond
 	t.Cleanup(func() { volumeDropTimeout = prev })
 
 	start := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
@@ -245,7 +245,7 @@ func TestVolumeDropCheck_DeadlineEndsTheEvaluation(t *testing.T) {
 	logs := captureDefaultLog(t)
 
 	prev := volumeDropTimeout
-	volumeDropTimeout = time.Nanosecond
+	volumeDropTimeout = -time.Nanosecond
 	t.Cleanup(func() { volumeDropTimeout = prev })
 
 	check := &VolumeDropCheck{store: store, now: func() time.Time { return start }}
@@ -358,7 +358,7 @@ func TestVolumeDropCheck_StallAlarmInMemory(t *testing.T) {
 	store := repotest.Open(t)
 	logs := captureDefaultLog(t)
 	prev := volumeDropTimeout
-	volumeDropTimeout = time.Nanosecond
+	volumeDropTimeout = -time.Nanosecond
 	t.Cleanup(func() { volumeDropTimeout = prev })
 
 	start := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
