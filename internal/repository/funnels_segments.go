@@ -59,6 +59,21 @@ func ruleTableAlias(field string) (string, bool) {
 	return alias, ok
 }
 
+// ruleValue turns the bool words into 1 and 0 for dark_mode, the one segment
+// field stored as a boolean.
+func ruleValue(field, value string) string {
+	if field != "dark_mode" {
+		return value
+	}
+	switch value {
+	case "true":
+		return "1"
+	case "false":
+		return "0"
+	}
+	return value
+}
+
 // buildSegmentRuleClause converts stored segment rules into a SQL WHERE fragment.
 func buildSegmentRuleClause(rules []domain.SegmentRule) (clause string, args []any, needJoin bool) {
 	if len(rules) == 0 {
@@ -74,6 +89,7 @@ func buildSegmentRuleClause(rules []domain.SegmentRule) (clause string, args []a
 			needJoin = true
 		}
 		col := tableAlias + "." + rule.Field
+		rule.Value = ruleValue(rule.Field, rule.Value)
 		switch rule.Operator {
 		case "eq":
 			parts = append(parts, col+" = ?")

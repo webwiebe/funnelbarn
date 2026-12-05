@@ -68,6 +68,8 @@ Each step can have property filters to restrict which events count as matching t
 
 Only events with matching property values will count toward that step.
 
+Filter values are strings. A number property matches its text form (`"5"`). A boolean property matches `"true"` or `"1"` when true and `"false"` or `"0"` when false. A segment rule on `dark_mode` accepts the same four values.
+
 ## Running analysis
 
 ### Dashboard

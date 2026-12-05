@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/idgen"
+	"github.com/wiebe-xyz/funnelbarn/internal/propmatch"
 )
 
 // querier is the read surface shared by *sql.DB handles. Write paths read back
@@ -166,12 +167,14 @@ func (s *ReadStore) countSessionsWithFilter(ctx context.Context, projectID, env 
 		var n int64
 		return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, from, to).Scan(&n)
 	}
-	const q = `
+	match, matchArgs := propmatch.Equals("properties", f.Property, f.Value)
+	q := `
 		SELECT COUNT(DISTINCT session_id) FROM events
 		WHERE project_id = ? AND (? = '' OR environment = ?) AND occurred_at >= ? AND occurred_at <= ?
-		  AND json_extract(properties, '$.' || ?) = ?`
+		  AND ` + match
+	args := append([]any{projectID, env, env, from, to}, matchArgs...)
 	var n int64
-	return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, from, to, f.Property, f.Value).Scan(&n)
+	return n, s.rdb.QueryRowContext(ctx, q, args...).Scan(&n)
 }
 
 // countConversionsWithFilter counts sessions matching the filter that also fired the conversion event.
@@ -183,22 +186,21 @@ func (s *ReadStore) countConversionsWithFilter(ctx context.Context, projectID, e
 		var n int64
 		return n, s.rdb.QueryRowContext(ctx, q, projectID, env, env, conversionEvent, from, to).Scan(&n)
 	}
-	const q = `
+	match, matchArgs := propmatch.Equals("e1.properties", f.Property, f.Value)
+	q := `
 		SELECT COUNT(DISTINCT e1.session_id)
 		FROM events e1
 		JOIN events e2 ON e1.session_id = e2.session_id
 		WHERE e1.project_id = ?
 		  AND (? = '' OR e1.environment = ?)
 		  AND e1.occurred_at >= ? AND e1.occurred_at <= ?
-		  AND json_extract(e1.properties, '$.' || ?) = ?
+		  AND ` + match + `
 		  AND e2.name = ?
 		  AND e2.project_id = ?
 		  AND (? = '' OR e2.environment = ?)`
 	var n int64
-	err := s.rdb.QueryRowContext(ctx, q,
-		projectID, env, env, from, to,
-		f.Property, f.Value,
-		conversionEvent, projectID, env, env,
-	).Scan(&n)
+	args := append([]any{projectID, env, env, from, to}, matchArgs...)
+	args = append(args, conversionEvent, projectID, env, env)
+	err := s.rdb.QueryRowContext(ctx, q, args...).Scan(&n)
 	return n, err
 }

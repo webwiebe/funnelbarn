@@ -132,3 +132,39 @@ func TestStore_AnalyzeABTest_FiltersByEnvironment(t *testing.T) {
 		assert.Equal(t, c.conversion, res[0].Conversions, "conversions env=%q", c.env)
 	}
 }
+
+// A bool property reads back as 1 or 0 and matched no filter word (#627).
+func TestStore_AnalyzeABTest_FiltersOnBoolProperty(t *testing.T) {
+	ctx := context.Background()
+	s := repotest.Open(t)
+	ab := abtests.NewStore(s.DB(), s.ReadDB())
+	p, err := s.CreateProject(ctx, "ABBool", "ab-bool")
+	require.NoError(t, err)
+	test, err := ab.CreateABTest(ctx, abtests.ABTest{
+		ProjectID: p.ID, Name: "T", Status: "running", ConversionEvent: "purchase",
+		ControlFilter: `{"property":"pro","value":"false"}`,
+		VariantFilter: `{"property":"pro","value":"true"}`,
+	})
+	require.NoError(t, err)
+
+	now := time.Now().UTC()
+	for i, e := range []struct{ session, name, props string }{
+		{"s1", "page_view", `{"pro":true}`},
+		{"s1", "purchase", `{}`},
+		{"s2", "page_view", `{"pro":true}`},
+		{"s3", "page_view", `{"pro":false}`},
+	} {
+		id := "bool" + string(rune('a'+i))
+		require.NoError(t, s.InsertEvent(ctx, domain.Event{
+			ID: id, ProjectID: p.ID, SessionID: e.session, Name: e.name, Environment: "production",
+			Properties: e.props, IngestID: "ing-" + id, OccurredAt: now,
+		}))
+	}
+
+	res, err := ab.AnalyzeABTest(ctx, test, "", now.Add(-time.Hour), now.Add(time.Hour))
+	require.NoError(t, err)
+	require.Len(t, res, 2)
+	assert.Equal(t, int64(1), res[0].Total, "control")
+	assert.Equal(t, int64(2), res[1].Total, "variant")
+	assert.Equal(t, int64(1), res[1].Conversions, "variant conversions")
+}
