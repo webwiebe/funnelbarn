@@ -32,6 +32,10 @@ spec:
       labels:
         app.kubernetes.io/name: funnelbarn-reader
         app.kubernetes.io/environment: production
+        # Keeps the 100m CPU request below: the cluster's lower-cpu-requests
+        # policy otherwise rewrites it to 10m, a cpu.weight of 4 (#610,
+        # k3s-infra#79).
+        resources.wiebe.xyz/keep-requests: "allow"
     spec:
       # ssd2 is the remote production node (k3s-infra#213): the taint keeps other
       # workloads off it, and the data volume funnelbarn-data-ssd2 lives there.

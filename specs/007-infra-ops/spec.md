@@ -3,7 +3,7 @@
 **Spec**: `specs/007-infra-ops/`
 **Status**: Shipped
 **Last verified against the tree**: 2026-10-17 at `ea1b0e6`
-**Issues**: none found
+**Issues**: #610
 **Principles touched**: VIII
 
 ## Purpose
@@ -18,6 +18,7 @@ Every Kubernetes container declares resource requests and limits plus health pro
 - **FR-004**: The web container MUST declare liveness and readiness TCP probes on port 3000. Issues: none. [inferred]
 - **FR-005**: Production limits MUST be at least the staging and testing limits for the writer. Issues: none. [inferred]
 - **FR-006**: `deploy/RUNBOOK.md` MUST cover backup and restore, production deploy, rollback, database inspection, log access and emergency shutdown. Issues: none. [inferred]
+- **FR-007**: Production writer and reader pods MUST carry the label `resources.wiebe.xyz/keep-requests: allow`, so the cluster's `lower-cpu-requests` Kyverno policy keeps their declared CPU request. Issues: #610.
 
 ## Drift
 
