@@ -23,14 +23,7 @@ func ReportPanic(endpoint, apiKey string, r any) {
 		project = "funnelbarn"
 	}
 
-	body, _ := json.Marshal(map[string]any{
-		"event":   "panic",
-		"project": project,
-		"properties": map[string]any{
-			"panic": fmt.Sprint(r),
-			"stack": string(debug.Stack()),
-		},
-	})
+	body, _ := json.Marshal(panicEnvelope(r, time.Now()))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -46,4 +39,27 @@ func ReportPanic(endpoint, apiKey string, r any) {
 	req.Header.Set("X-BugBarn-Api-Key", apiKey)
 	req.Header.Set("X-BugBarn-Project", project)
 	_, _ = http.DefaultClient.Do(req)
+}
+
+// panicEnvelope is the BugBarn event for a crash. BugBarn titles an issue from
+// body and exception, so a payload without them arrives as an untitled error.
+// The environment matches what the running service reports: FUNNELBARN_ENVIRONMENT,
+// production when unset.
+func panicEnvelope(r any, now time.Time) map[string]any {
+	environment := os.Getenv("FUNNELBARN_ENVIRONMENT")
+	if environment == "" {
+		environment = "production"
+	}
+	message := fmt.Sprint(r)
+	return map[string]any{
+		"timestamp":    now.UTC().Format(time.RFC3339Nano),
+		"severityText": "FATAL",
+		"body":         "panic: " + message,
+		"exception":    map[string]any{"type": "panic", "message": message},
+		"attributes": map[string]any{
+			"environment": environment,
+			"stack":       string(debug.Stack()),
+		},
+		"sender": map[string]any{"sdk": map[string]any{"name": "funnelbarn.bblog", "version": "1"}},
+	}
 }
