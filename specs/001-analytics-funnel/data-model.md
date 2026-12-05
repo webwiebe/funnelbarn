@@ -117,6 +117,7 @@ The core analytics table. Each row is one tracked event occurrence. This table i
 - `idx_events_session (session_id)` — session-level lookups in funnel analysis
 - `idx_events_name (project_id, name)` — funnel step matching queries
 - `idx_events_ingest_id (ingest_id)` — idempotency check (`GetEventByIngestID`)
+- `idx_events_agent_report (project_id, occurred_at, name, session_id, user_id_hash, properties)`, partial on the agent report event names: covering index for `agents_scoreboard` and `agents_lead_times` (migration 00044, #630)
 
 **Privacy notes**:
 - `session_id` is a one-way hash — it cannot be reversed to recover an IP or User-Agent
