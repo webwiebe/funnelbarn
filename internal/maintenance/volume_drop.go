@@ -44,7 +44,8 @@ const (
 
 // volumeDropTimeout bounds one evaluation. The check shares the worker loop with
 // the spool drain and its stall alarm, so a read waiting on a busy pool must not
-// hold them. It is a variable so a test can expire it.
+// hold them. It is a variable so a test can expire it with a negative value; a
+// 1ns context can still be live when the read starts.
 var volumeDropTimeout = 30 * time.Second
 
 // VolumeDropCheck logs one Error per project at the start of a volume drop, which
