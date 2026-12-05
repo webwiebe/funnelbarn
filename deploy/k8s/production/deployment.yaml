@@ -265,7 +265,11 @@ spec:
               # FUN-89 (#610) shows evaluates stalling 51 to 97 ms. The node
               # has 12 idle cores, so the limit follows the burst, not the mean.
               cpu: 1500m
-              memory: 256Mi
+              # The page cache counts against this limit. At 256Mi about 50 MB
+              # was left for it, so a large MCP read evicted its own pages, read
+              # them from disk on every call and ran past the reader's 30s
+              # forward timeout (#628).
+              memory: 1Gi
           livenessProbe:
             httpGet:
               path: /api/v1/health
