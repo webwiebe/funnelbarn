@@ -2,10 +2,13 @@ package api
 
 import (
 	"crypto/subtle"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -125,6 +128,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		slog.WarnContext(ctx, "forward to writer failed", "method", r.Method, "path", r.URL.Path, "err", err)
+		noteRequestFailure(ctx, forwardCause(err))
 		jsonError(w, "writer unavailable", http.StatusBadGateway)
 		return
 	}
@@ -162,4 +166,15 @@ func remoteIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return ip
+}
+
+// forwardCause names what stopped a forward without the writer's URL, which
+// carries the caller's query string: "Post writer: context deadline exceeded
+// (Client.Timeout exceeded while awaiting headers)".
+func forwardCause(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("%s writer: %w", ue.Op, ue.Err)
+	}
+	return err
 }

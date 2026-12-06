@@ -25,6 +25,20 @@ type contextKey string
 
 const requestIDKey contextKey = "request_id"
 
+const failureKey contextKey = "request_failure"
+
+// requestFailure holds the cause a handler gives for a 5xx it answers, so the
+// "request failed" line says what failed and not only that something did.
+type requestFailure struct{ cause string }
+
+// noteRequestFailure records why the request in ctx is about to fail. It does
+// nothing outside the request logger.
+func noteRequestFailure(ctx context.Context, err error) {
+	if f, ok := ctx.Value(failureKey).(*requestFailure); ok && err != nil {
+		f.cause = err.Error()
+	}
+}
+
 // RequestIDFromContext retrieves the request ID from the context.
 func RequestIDFromContext(ctx context.Context) string {
 	if id, ok := ctx.Value(requestIDKey).(string); ok {
@@ -327,7 +341,9 @@ func requestLogger(next http.Handler) http.Handler {
 		requestID := hex.EncodeToString(buf[:])
 
 		// Propagate request ID through context so downstream handlers can use it.
+		failure := &requestFailure{}
 		ctx := context.WithValue(r.Context(), requestIDKey, requestID)
+		ctx = context.WithValue(ctx, failureKey, failure)
 		r = r.WithContext(ctx)
 
 		// Truncate user agent to 128 chars.
@@ -371,6 +387,9 @@ func requestLogger(next http.Handler) http.Handler {
 			// trigger an alert. The per-handler slog.Error already gave
 			// the root cause; this is the request envelope.
 			attrs = append(attrs, "handled", false)
+			if failure.cause != "" {
+				attrs = append(attrs, "cause", failure.cause)
+			}
 			slog.ErrorContext(ctx, "request failed", attrs...)
 		case status == http.StatusNotFound && strings.HasPrefix(r.URL.Path, "/api/"):
 			// A 404 under /api/ is a client that cannot reach us at all, and
