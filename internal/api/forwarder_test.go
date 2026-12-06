@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -228,4 +229,47 @@ func TestWriterTrustsForwardedHeadersWithTheToken(t *testing.T) {
 	if got := srv.clientIP(req); got != "10.42.0.9" {
 		t.Errorf("a server without a token trusts a forwarded request: clientIP = %q", got)
 	}
+}
+
+// A forward that times out answers 502, and the "request failed" line says
+// why, without the caller's query string (FUN-60).
+func TestForwardTimeoutIsNamedOnTheRequestFailedLine(t *testing.T) {
+	capture := installCapture(t)
+	srv, _ := newAuthedServer(t)
+	release := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	defer slow.Close()
+	defer close(release)
+	srv.forwarder = newWriteForwarder(slow.URL, "t")
+	srv.forwarder.client.Timeout = 50 * time.Millisecond
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest("POST", "/api/v1/login?secret=abc", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status %d, want 502", rec.Code)
+	}
+	capture.mu.Lock()
+	defer capture.mu.Unlock()
+	for _, r := range capture.records {
+		if r.Message != "request failed" {
+			continue
+		}
+		var cause string
+		r.Attrs(func(a slog.Attr) bool {
+			if a.Key == "cause" {
+				cause = a.Value.String()
+			}
+			return true
+		})
+		if !strings.Contains(cause, "Post writer") || !strings.Contains(cause, "Client.Timeout") || strings.Contains(cause, "secret") {
+			t.Fatalf("cause = %q, want the timeout named without the query string", cause)
+		}
+		return
+	}
+	t.Fatal("no request failed line was logged")
 }

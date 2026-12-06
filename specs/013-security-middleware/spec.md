@@ -33,7 +33,7 @@ The HTTP server wraps every response in security headers, limits request rates p
 | Claim | Source | Tree |
 |---|---|---|
 | Login allows 5 requests per minute, burst 5 | Acceptance criteria of the original task | `internal/config/config.go` defaults to 20 per minute, burst 20 (`FUNNELBARN_LOGIN_RATE_PER_MINUTE`, `FUNNELBARN_LOGIN_RATE_BURST`) |
-| Request log fields are method, path, status, latency_ms, request_id, remote_addr | Original task section 3 | `requestLogger` also logs `query` and `user_agent` (truncated to 128 characters), logs a 5xx at error level with `handled=false`, and logs a 404 under `/api/` separately (`internal/api/middleware.go`) |
+| Request log fields are method, path, status, latency_ms, request_id, remote_addr | Original task section 3 | `requestLogger` also logs `query` and `user_agent` (truncated to 128 characters), logs a 5xx at error level with `handled=false` and, when the handler gave one, a `cause` (a reader's failed forward to the writer names the timeout or refusal, without the URL; FUN-60), and logs a 404 under `/api/` separately (`internal/api/middleware.go`) |
 | The limiter covers login and event ingest | Original task section 2 | `internal/api/server.go` builds five limiters: login, events, API, setup and MCP; the login limiter also guards `GET /api/v1/oidc/login` |
 | The task lists the files `server.go` and `middleware.go` | Original task | Both exist; the CSP is assembled by `buildCSP` and includes the IAMBarn origin when configured |
 
