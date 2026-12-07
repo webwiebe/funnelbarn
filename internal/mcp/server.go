@@ -59,6 +59,9 @@ type Deps struct {
 	Flags         service.Flags
 	ProjectHealth service.ProjectHealth
 
+	// Recordings serves recording_stats. Nil makes the tool return an error.
+	Recordings service.RecordingStats
+
 	// Agents serves agents_scoreboard and agents_lead_times. Nil makes both
 	// tools return an error.
 	Agents agents.API
@@ -86,6 +89,7 @@ func NewServer(deps Deps) *mcp.Server {
 	d := &deps
 	registerProjectTools(s, d)
 	registerAnalyticsTools(s, d)
+	registerRecordingTools(s, d)
 	registerFunnelTools(s, d)
 	registerSegmentTools(s, d)
 	registerFlagTools(s, d)

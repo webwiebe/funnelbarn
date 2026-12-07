@@ -33,6 +33,7 @@ var _ ports.CanonicalCommands = (*repository.Store)(nil)
 var _ ports.EventPersister = (*repository.Store)(nil)
 
 var _ ports.ProjectRecordingSettingsRepo = (*repository.Store)(nil)
+var _ ports.RecordingCountsQueries = (*repository.Store)(nil)
 var _ ports.GeoAnonymizerRepo = (*repository.Store)(nil)
 var _ ports.WebSessionRepo = (*repository.Store)(nil)
 var _ ports.IAMBarnUserRepo = (*repository.Store)(nil)

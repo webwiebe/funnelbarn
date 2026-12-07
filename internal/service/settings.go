@@ -32,6 +32,19 @@ type recordingSettingsService struct {
 	repo ports.ProjectRecordingSettingsRepo
 }
 
+type recordingStatsService struct {
+	repo ports.RecordingCountsQueries
+}
+
+// NewRecordingStatsService creates the RecordingStats service.
+func NewRecordingStatsService(repo ports.RecordingCountsQueries) RecordingStats {
+	return &recordingStatsService{repo: repo}
+}
+
+func (s *recordingStatsService) RecordingCounts(ctx context.Context, projectID string, opts domain.RecordingCountOpts) ([]domain.RecordingCount, error) {
+	return s.repo.RecordingCounts(ctx, projectID, opts)
+}
+
 // NewRecordingSettingsService creates the RecordingSettings service.
 func NewRecordingSettingsService(repo ports.ProjectRecordingSettingsRepo) RecordingSettings {
 	return &recordingSettingsService{repo: repo}

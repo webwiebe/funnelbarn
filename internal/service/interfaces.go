@@ -194,6 +194,11 @@ type Recordings interface {
 	TracesForRecording(ctx context.Context, projectID, recordingID string) ([]domain.TraceLink, error)
 }
 
+// RecordingStats is the interface for the read-only recording counts.
+type RecordingStats interface {
+	RecordingCounts(ctx context.Context, projectID string, opts domain.RecordingCountOpts) ([]domain.RecordingCount, error)
+}
+
 // APIKeys is the interface for API key-related operations.
 type APIKeys interface {
 	IssueAPIKey(ctx context.Context, name, projectID, scope string) (key domain.APIKey, plaintext string, err error)

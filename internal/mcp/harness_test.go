@@ -58,6 +58,7 @@ func newTestEnv(t *testing.T, mutate func(*Deps)) *testEnv {
 		Segments:      segments.New(store.DB(), store.ReadDB()),
 		Flags:         service.NewFlagService(store),
 		ProjectHealth: service.NewProjectHealthService(store),
+		Recordings:    service.NewRecordingStatsService(store),
 		Agents:        agents.New(store.DB(), store.ReadDB()),
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}

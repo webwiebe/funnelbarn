@@ -95,6 +95,7 @@ type ServerConfig struct {
 	Segments          segments.API
 	Recordings        service.Recordings
 	RecordingSettings service.RecordingSettings
+	RecordingStats    service.RecordingStats
 	ProjectHealth     service.ProjectHealth
 	Agents            agents.API
 
