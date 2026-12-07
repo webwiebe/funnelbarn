@@ -29,7 +29,21 @@ const failureKey contextKey = "request_failure"
 
 // requestFailure holds the cause a handler gives for a 5xx it answers, so the
 // "request failed" line says what failed and not only that something did.
-type requestFailure struct{ cause string }
+type requestFailure struct {
+	cause string
+	// reported is set when the handler already logged the root cause at Error,
+	// so the envelope line does not open a second BugBarn issue for it.
+	reported bool
+}
+
+// noteFailureReported records that the handler logged the root cause of the
+// 5xx it answers. The "request failed" line then goes out at Warn, still with
+// its cause, and the Error line stays the one that carries the failure.
+func noteFailureReported(ctx context.Context) {
+	if f, ok := ctx.Value(failureKey).(*requestFailure); ok {
+		f.reported = true
+	}
+}
 
 // noteRequestFailure records why the request in ctx is about to fail. It does
 // nothing outside the request logger.
@@ -390,7 +404,11 @@ func requestLogger(next http.Handler) http.Handler {
 			if failure.cause != "" {
 				attrs = append(attrs, "cause", failure.cause)
 			}
-			slog.ErrorContext(ctx, "request failed", attrs...)
+			level := slog.LevelError
+			if failure.reported {
+				level = slog.LevelWarn
+			}
+			slog.Log(ctx, level, "request failed", attrs...)
 		case status == http.StatusNotFound && strings.HasPrefix(r.URL.Path, "/api/"):
 			// A 404 under /api/ is a client that cannot reach us at all, and
 			// until this it was logged at Info and lost in the noise — an audit
