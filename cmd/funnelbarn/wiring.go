@@ -286,6 +286,7 @@ func newServerConfig(ctx context.Context, cfg config.Config, version string, d d
 		Environment:           cfg.SelfEnvironment,
 		OIDCRefreshGrace:      time.Duration(cfg.OIDCRefreshGraceSeconds) * time.Second,
 		RecordingSettings:     service.NewRecordingSettingsService(store),
+		RecordingStats:        service.NewRecordingStatsService(store),
 		ProjectHealth:         d.health,
 		Agents:                agents.New(store.DB(), store.ReadDB()),
 		FlagAutoRegisterMax:   cfg.AutoRegisterMaxFlags,

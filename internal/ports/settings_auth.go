@@ -37,3 +37,9 @@ type IAMBarnUserRepo interface {
 	FindUserByIAMBarnSub(ctx context.Context, sub string) (domain.User, error)
 	CreateIAMBarnUser(ctx context.Context, sub, username string) (domain.User, error)
 }
+
+// RecordingCountsQueries is the read port behind the recording_stats MCP tool:
+// counts and times of stored recordings, never their content.
+type RecordingCountsQueries interface {
+	RecordingCounts(ctx context.Context, projectID string, opts domain.RecordingCountOpts) ([]domain.RecordingCount, error)
+}

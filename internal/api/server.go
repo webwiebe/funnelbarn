@@ -69,6 +69,7 @@ type Server struct {
 	segments            *segments.Handler
 	recordings          service.Recordings
 	recordingSettings   service.RecordingSettings
+	recordingStats      service.RecordingStats
 	projectHealth       service.ProjectHealth
 	agents              *agents.Handler
 	flagAutoRegisterMax int
@@ -161,6 +162,7 @@ func NewServer(cfg ServerConfig) *Server {
 		segments:            segments.NewHandler(cfg.Segments),
 		recordings:          cfg.Recordings,
 		recordingSettings:   cfg.RecordingSettings,
+		recordingStats:      cfg.RecordingStats,
 		projectHealth:       cfg.ProjectHealth,
 		agents:              newAgentsHandler(cfg.Agents),
 		flagAutoRegisterMax: cfg.FlagAutoRegisterMax,

@@ -71,3 +71,23 @@ type TraceLookup struct {
 	Environment     string `json:"environment,omitempty"`
 	PageURL         string `json:"page_url,omitempty"`
 }
+
+// RecordingCountOpts selects the recordings RecordingCounts counts. From and To
+// bound started_at (inclusive). An empty Environment counts every environment;
+// ByHost splits each environment by the host of the recording's page_url.
+type RecordingCountOpts struct {
+	Environment string
+	From, To    time.Time
+	ByHost      bool
+}
+
+// RecordingCount is one group of RecordingCounts: the recordings of one
+// environment (and, with ByHost, one page host) in the window. It holds counts
+// and times only, never session content.
+type RecordingCount struct {
+	Environment     string    `json:"environment"`
+	Host            string    `json:"host,omitempty"`
+	Recordings      int64     `json:"recordings"`
+	Playable        int64     `json:"playable"`
+	NewestStartedAt time.Time `json:"newest_started_at"`
+}
