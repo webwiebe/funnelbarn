@@ -102,6 +102,7 @@ func (s *Server) handleIngestRecordingChunk(w http.ResponseWriter, r *http.Reque
 
 	if err := s.ingestChunkDetached(ctx, chunk); err != nil {
 		tracing.RecordError(span, err)
+		noteFailureReported(ctx)
 		slog.ErrorContext(ctx, "ingest recording chunk failed",
 			"error", err.Error(), "handled", false,
 			"recording_id", chunk.RecordingID,

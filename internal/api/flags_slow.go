@@ -19,9 +19,13 @@ import (
 // shows up as latency on the submitting request. An evaluate that crosses a
 // threshold logs at Error level when the submit wait crossed its threshold,
 // which opens a BugBarn issue, and at Warn level when only the total did.
+// The submit threshold sits at the total's value: of the 44 FUN-89 events
+// logged between 2026-11-30 and 2026-12-07, 40 waited under 160 ms and none lost
+// a command, which one slow round trip to the shared Valkey explains. The
+// stalls this log exists for waited seconds.
 const (
 	slowEvaluateTotal      = 250 * time.Millisecond
-	slowEvaluateSubmitWait = 50 * time.Millisecond
+	slowEvaluateSubmitWait = 250 * time.Millisecond
 )
 
 // slowEvaluate holds the thresholds a Server applies; tests override them.

@@ -167,3 +167,41 @@ func TestRequestLoggerSetsServerTiming(t *testing.T) {
 		})
 	}
 }
+
+// A 5xx whose handler already logged the root cause at Error logs the
+// "request failed" envelope at Warn, so one failure opens one BugBarn issue
+// (FUN-60 and FUN-91 were the same R2 failure). A 5xx nobody explained stays
+// at Error.
+func TestRequestFailedLevelFollowsWhetherHandlerReported(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		reported bool
+		want     slog.Level
+	}{
+		{"reported by the handler", true, slog.LevelWarn},
+		{"unexplained", false, slog.LevelError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			capture := installCapture(t)
+			h := requestLogger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.reported {
+					noteFailureReported(r.Context())
+				}
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/x", nil))
+
+			capture.mu.Lock()
+			defer capture.mu.Unlock()
+			for _, r := range capture.records {
+				if r.Message == "request failed" {
+					if r.Level != tc.want {
+						t.Fatalf("level = %v, want %v", r.Level, tc.want)
+					}
+					return
+				}
+			}
+			t.Fatal("no request failed line was logged")
+		})
+	}
+}
