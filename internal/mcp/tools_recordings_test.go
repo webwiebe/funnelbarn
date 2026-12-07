@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -89,4 +90,31 @@ func TestRecordingStatsTool_EmptyRangeAndListedReadOnly(t *testing.T) {
 		}
 	}
 	t.Error("recording_stats not in tools/list")
+}
+
+type failingRecordingStats struct{}
+
+func (failingRecordingStats) RecordingCounts(context.Context, string, domain.RecordingCountOpts) ([]domain.RecordingCount, error) {
+	return nil, errors.New("boom")
+}
+
+func TestRecordingStatsTool_Failures(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.createProject(t, "Alpha", "alpha")
+	cs := env.connect(t, tokenRead, "alpha")
+	if msg := callErr(t, cs, "recording_stats", map[string]any{"project": "missing"}); msg == "" {
+		t.Error("want an error for an unknown project")
+	}
+
+	unwired := newTestEnv(t, func(d *Deps) { d.Recordings = nil })
+	unwired.createProject(t, "Alpha", "alpha")
+	if msg := callErr(t, unwired.connect(t, tokenRead, "alpha"), "recording_stats", nil); msg == "" {
+		t.Error("want an error when recording stats are not wired")
+	}
+
+	broken := newTestEnv(t, func(d *Deps) { d.Recordings = failingRecordingStats{} })
+	broken.createProject(t, "Alpha", "alpha")
+	if msg := callErr(t, broken.connect(t, tokenRead, "alpha"), "recording_stats", nil); msg == "" {
+		t.Error("want an error when the store fails")
+	}
 }
