@@ -18,7 +18,10 @@
 #      maintenance.purge trace in SpanBarn. A miss is a warning unless
 #      SPANBARN_REQUIRE=1, which makes it a failure. The pass runs daily and
 #      2 minutes after each boot, and SpanBarn keeps rare root operations
-#      since spanbarn#270.
+#      since spanbarn#270. SpanBarn reads lag about 4 minutes behind ingest,
+#      so the lookup repeats every SPANBARN_RETRY_SECONDS (default 30) for up
+#      to SPANBARN_WAIT_SECONDS (default 360). A rejected key (401 or 403)
+#      stops the wait at once.
 #
 # Every network call and the probe loop itself are bounded by timeouts.
 set -euo pipefail
@@ -34,6 +37,8 @@ FLAG_KEY="$3"
 PROBE_SECONDS="${PROBE_SECONDS:-180}"
 P99_LIMIT_SECONDS="${P99_LIMIT_SECONDS:-0.1}"
 SPANBARN_LOOKBACK_HOURS="${SPANBARN_LOOKBACK_HOURS:-48}"
+SPANBARN_WAIT_SECONDS="${SPANBARN_WAIT_SECONDS:-360}"
+SPANBARN_RETRY_SECONDS="${SPANBARN_RETRY_SECONDS:-30}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -107,19 +112,33 @@ fi
 if [ -n "${SPANBARN_URL:-}" ] && [ -n "${SPANBARN_TOKEN:-}" ]; then
   echo "== spanbarn: maintenance.purge within the last ${SPANBARN_LOOKBACK_HOURS}h"
   from="$(($(date +%s) - SPANBARN_LOOKBACK_HOURS * 3600))"
-  resp="$(curl -sS --max-time 20 -G "${SPANBARN_URL%/}/api/v1/traces" \
-    -H "X-SpanBarn-Api-Key: $SPANBARN_TOKEN" \
-    --data-urlencode "operation=maintenance.purge" \
-    --data-urlencode "root_only=true" \
-    --data-urlencode "from=$from" \
-    --data-urlencode "limit=5" || echo "")"
-  if printf '%s' "$resp" | grep -q 'maintenance.purge'; then
+  wait_until=$(($(date +%s) + SPANBARN_WAIT_SECONDS))
+  found=0
+  while :; do
+    : >"$work/traces"
+    status="$(curl -sS --max-time 20 -o "$work/traces" -w '%{http_code}' -G "${SPANBARN_URL%/}/api/v1/traces" \
+      -H "X-SpanBarn-Api-Key: $SPANBARN_TOKEN" \
+      --data-urlencode "operation=maintenance.purge" \
+      --data-urlencode "root_only=true" \
+      --data-urlencode "from=$from" \
+      --data-urlencode "limit=5")" || status="000"
+    if [ "$status" = "200" ] && grep -q 'maintenance.purge' "$work/traces"; then
+      found=1
+      break
+    fi
+    if [ "$status" = "401" ] || [ "$status" = "403" ] || [ "$(date +%s)" -ge "$wait_until" ]; then
+      break
+    fi
+    echo "waiting for the trace (SpanBarn answered $status)"
+    sleep "$SPANBARN_RETRY_SECONDS"
+  done
+  if [ "$found" -eq 1 ]; then
     echo "ok maintenance.purge trace found"
   elif [ "${SPANBARN_REQUIRE:-0}" = "1" ]; then
-    echo "FAIL no maintenance.purge trace in SpanBarn" >&2
+    echo "FAIL no maintenance.purge trace in SpanBarn (last answer: HTTP $status)" >&2
     fail=1
   else
-    echo "WARN no maintenance.purge trace in SpanBarn (pass runs daily, clean traces are sampled)" >&2
+    echo "WARN no maintenance.purge trace in SpanBarn (last answer: HTTP $status)" >&2
   fi
 fi
 

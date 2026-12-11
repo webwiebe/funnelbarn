@@ -109,6 +109,22 @@ class DeployGraphTest(unittest.TestCase):
         self.assertIn("e2e", self.jobs["deploy-staging"]["needs"])
         self.assertIn("deploy", self.jobs["e2e"]["needs"])
 
+    def test_no_job_can_fail_without_stopping_promotion(self):
+        """Issue #638: post-deploy-testing failed and the same run promoted to production."""
+        upstream: set = set()
+        todo = ["promote"]
+        while todo:
+            needs = self.jobs[todo.pop()].get("needs", [])
+            for name in [needs] if isinstance(needs, str) else needs:
+                if name not in upstream:
+                    upstream.add(name)
+                    todo.append(name)
+        self.assertEqual(upstream, set(self.jobs) - {"promote"})
+        # A condition such as always() would run a job despite a failed need.
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                self.assertNotRegex(str(job.get("if", "")), r"always\(\)|failure\(\)|cancelled\(\)")
+
     def test_staging_e2e_gates_the_staging_smoke_check_and_promotion(self):
         """Issue #364: a red E2E run against staging stops promotion."""
         self.assertIn("deploy-staging", self.jobs["e2e-staging"]["needs"])

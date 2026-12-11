@@ -276,11 +276,13 @@ jobs:
     #
     # A `secrets` context is not available in a job-level `if`, so the job
     # always runs and the first step decides whether the probe credentials
-    # exist. Without them the job skips with a notice and succeeds. It is not in
-    # deploy-staging's needs, so it does not gate staging.
+    # exist. Without them the job skips with a notice and succeeds.
+    #
+    # deploy-staging needs this job, so a failed probe leaves staging and
+    # production unchanged (#638).
     needs: [build, deploy]
     runs-on: [self-hosted, build]
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       HOME: /Users/wiebe
       PATH: /Users/wiebe/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
@@ -316,7 +318,8 @@ jobs:
       - name: Probe testing latency
         if: steps.creds.outputs.enabled == 'true'
         # The macOS runner has no coreutils `timeout`; the step limit bounds it.
-        timeout-minutes: 7
+        # Three minutes of probing, then up to six waiting for the trace.
+        timeout-minutes: 11
         env:
           PROBE_API_KEY: ${{ secrets.FUNNELBARN_TESTING_PROBE_API_KEY }}
           PROBE_FLAG_KEY: ${{ secrets.FUNNELBARN_TESTING_PROBE_FLAG_KEY }}
@@ -338,7 +341,7 @@ jobs:
     # "E2E failures block promotion to staging" and draws the pipeline as
     # build -> deploy-testing -> e2e -> deploy-staging. The spec was right about
     # the intent and the workflow did not implement it. Now it does.
-    needs: [build, deploy, e2e]
+    needs: [build, deploy, e2e, post-deploy-testing]
     # A dispatch on a branch stops here, after testing and E2E, so it can prove a
     # branch without reaching staging or the promote job behind it.
     if: ${{ github.ref == 'refs/heads/main' }}
