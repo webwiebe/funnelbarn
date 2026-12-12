@@ -21,6 +21,7 @@ Every Kubernetes container declares resource requests and limits plus health pro
 - **FR-007**: Production writer and reader pods MUST carry the label `resources.wiebe.xyz/keep-requests: allow`, so the cluster's `lower-cpu-requests` Kyverno policy keeps their declared CPU request. Issues: #610.
 - **FR-008**: The production writer memory limit MUST be at least 1Gi: the page cache counts against it, and every MCP read runs on the writer under the reader's 30 s forward timeout. Issues: #628.
 - **FR-009**: The agent reports (`agents_scoreboard`, `agents_lead_times`) MUST read their events from the covering partial index `idx_events_agent_report` (migration 00044), so a cold cache costs the index pages instead of one table lookup per project event, and MUST log the time of the read, the join and the computation. Issues: #630. Tests: `internal/features/agents/query_plan_test.go::TestAgentEventsQuery_ReadsOnlyTheCoveringIndex`.
+- **FR-010**: Every liveness and readiness probe in `deploy/k8s/*` MUST set `timeoutSeconds` to 3 or more and `failureThreshold` to 3 or more, so one stall of the node (ssd2 stalls for a few seconds now and then) never marks a pod unready or restarts it. An unset `timeoutSeconds` is the kubelet default of 1 second and fails this. Issues: #641. Tests: `scripts/test_probe_budget.py::ProbeBudgetTest::test_a_single_stall_never_flips_a_pod`.
 
 ## Drift
 
@@ -37,6 +38,7 @@ Every Kubernetes container declares resource requests and limits plus health pro
 
 - [ ] `grep -c 'livenessProbe\|readinessProbe'` on each deployment, statefulset and web manifest returns 2.
 - [ ] Each of the 6 required runbook sections has a heading in `deploy/RUNBOOK.md`.
+- [ ] Every probe has `timeoutSeconds` and `failureThreshold` of at least 3 (`scripts/test_probe_budget.py`).
 - [ ] The post-deploy version smoke passes on the writer and a reader (`scripts/test_version_smoke.py::DeployWiringTest.test_every_environment_runs_the_smoke_on_writer_and_reader`).
 
 ## Sources

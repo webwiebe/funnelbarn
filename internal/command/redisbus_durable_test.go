@@ -203,3 +203,16 @@ func TestRedisBusDoesNotRetryBookkeeping(t *testing.T) {
 	defer store.mu.Unlock()
 	require.Equal(t, 1, store.calls)
 }
+
+// A stall of the node's disk lasts up to a few seconds, so the waits between
+// the attempts must add up to more than 10 seconds before a record is
+// dead-lettered and reaches BugBarn (#641).
+func TestDefaultRetryBudgetOutlastsADiskStall(t *testing.T) {
+	var waited time.Duration
+	delay := command.DefaultRetryDelay
+	for attempt := 1; attempt < command.DefaultMaxAttempts; attempt++ {
+		waited += delay
+		delay *= 2
+	}
+	require.GreaterOrEqual(t, waited, 10*time.Second)
+}

@@ -29,9 +29,11 @@ const (
 	// out instead of refusing connections does not add PublishTimeout to every
 	// request.
 	DefaultPublishCooldown = 5 * time.Second
-	// DefaultMaxAttempts is RedisOptions.MaxAttempts when zero; it matches the
-	// spool worker's retry budget.
-	DefaultMaxAttempts = 3
+	// DefaultMaxAttempts is RedisOptions.MaxAttempts when zero. With
+	// DefaultRetryDelay doubling between attempts it spans 15 seconds, so a disk
+	// stall on the node does not dead-letter a record the next attempt would
+	// have stored.
+	DefaultMaxAttempts = 5
 	// DefaultRetryDelay is RedisOptions.RetryDelay when zero.
 	DefaultRetryDelay = time.Second
 )
