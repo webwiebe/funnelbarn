@@ -76,6 +76,7 @@ type Server struct {
 	commands            command.Bus
 	readPoolWait        func() time.Duration
 	ready               func(ctx context.Context) error
+	pingOutage          command.Outage  // failed health pings; picks the log level
 	forwarder           *writeForwarder // nil unless this is a reader
 	internalToken       string
 	slow                slowEvaluate

@@ -119,7 +119,9 @@ func TestOutageRepeatedRunsLogErrorOncePerWindow(t *testing.T) {
 		}
 		c.recoverAfter(time.Second)
 	}
-	require.Equal(t, 3, errors)
+	// Three from the stall time (one per window) and one when the 11th run of
+	// the hour starts.
+	require.Equal(t, 4, errors)
 }
 
 func TestOutageIdleBeforeSuccessAddsNothing(t *testing.T) {
@@ -205,4 +207,35 @@ func TestOutageAfterOverridesTheDefault(t *testing.T) {
 	c.o.After = 10 * time.Second
 	require.Equal(t, slog.LevelWarn, c.fail(0))
 	require.Equal(t, slog.LevelError, c.fail(10*time.Second))
+}
+
+// Short stalls that each stay far below After still add up: the run that makes
+// more than OutageRunsPerHour in an hour logs at Error, once per hour.
+func TestOutageManyShortRunsLogErrorOncePerHour(t *testing.T) {
+	c := newOutageClock(t)
+	const gap = 4 * time.Minute
+
+	for i := 1; i <= command.OutageRunsPerHour; i++ {
+		require.Equal(t, slog.LevelWarn, c.fail(gap), "run %d of the hour", i)
+		c.recoverAfter(0)
+	}
+	require.Equal(t, slog.LevelError, c.fail(gap), "the run past the limit")
+	c.recoverAfter(0)
+	require.Equal(t, slog.LevelWarn, c.fail(gap), "Error is logged once per hour")
+	c.recoverAfter(0)
+
+	// Quiet for an hour: the runs fell out of the window and a few stalls
+	// stay at Warn again.
+	c.now = c.now.Add(command.OutageRunsWindow)
+	require.Equal(t, slog.LevelWarn, c.fail(0))
+	c.recoverAfter(0)
+}
+
+// A few stalls a day never reach Error through the hourly count.
+func TestOutageFewRunsADayStayAtWarn(t *testing.T) {
+	c := newOutageClock(t)
+	for i := 0; i < 8; i++ {
+		require.Equal(t, slog.LevelWarn, c.fail(3*time.Hour))
+		c.recoverAfter(0)
+	}
 }

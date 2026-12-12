@@ -14,11 +14,21 @@ const (
 	// OutageWindow is how far back Outage adds up stall time, and how often it
 	// logs at Error at most.
 	OutageWindow = 10 * time.Minute
+	// OutageRunsPerHour is how many runs may start inside OutageRunsWindow
+	// before the next one logs at Error. A node that stalls more often than
+	// that is out of hand even when every run is short. Several short stalls a
+	// day stay far below it.
+	OutageRunsPerHour = 10
+	// OutageRunsWindow is how far back Outage counts the runs that started, and
+	// how often that count logs at Error at most.
+	OutageRunsWindow = time.Hour
 )
 
 // Outage tracks runs of failed Valkey calls and picks the level to log each
 // failure at: Error once per OutageWindow when the stall time in that window
-// reaches After, Warn for the first failure of a run, Debug for the rest.
+// reaches After, Error once per OutageRunsWindow when more than
+// OutageRunsPerHour runs started in it, Warn for the first failure of a run,
+// Debug for the rest.
 // BugBarn opens an issue for every Error, so a stall the fallback absorbs stays
 // out of it, and repeated stalls with a success between them still reach it.
 //
@@ -40,6 +50,9 @@ type Outage struct {
 	last       time.Time
 	reportedAt time.Time
 	closed     []outageRuns
+
+	starts         []time.Time // when each run of the last OutageRunsWindow started
+	runsReportedAt time.Time
 }
 
 // outageRuns is one or more ended runs. Runs that end within a second of each
@@ -64,16 +77,36 @@ func (o *Outage) Fail() (slog.Level, slog.Attr) {
 	if !o.failing {
 		o.failing = true
 		o.start = now
+		o.starts = append(o.starts, now)
 		level = slog.LevelWarn
 	}
 	o.last = now
 
 	total, runs := o.inWindow(now)
-	if total >= o.after() && (o.reportedAt.IsZero() || now.Sub(o.reportedAt) >= OutageWindow) {
+	perHour := o.runsInHour(now)
+	switch {
+	case total >= o.after() && (o.reportedAt.IsZero() || now.Sub(o.reportedAt) >= OutageWindow):
 		o.reportedAt = now
 		level = slog.LevelError
+	case perHour > OutageRunsPerHour && (o.runsReportedAt.IsZero() || now.Sub(o.runsReportedAt) >= OutageRunsWindow):
+		o.runsReportedAt = now
+		level = slog.LevelError
 	}
-	return level, slog.Group("outage", "total", total.String(), "runs", runs)
+	return level, slog.Group("outage", "total", total.String(), "runs", runs, "runs_hour", perHour)
+}
+
+// runsInHour returns how many runs started in the OutageRunsWindow up to now
+// and drops the starts that fell out of it.
+func (o *Outage) runsInHour(now time.Time) int {
+	cutoff := now.Add(-OutageRunsWindow)
+	kept := o.starts[:0]
+	for _, t := range o.starts {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	o.starts = kept
+	return len(kept)
 }
 
 // Recover ends a run of failures. It reports whether one was going on and how

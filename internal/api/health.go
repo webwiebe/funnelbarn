@@ -8,6 +8,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/wiebe-xyz/funnelbarn/internal/metrics"
 	"github.com/wiebe-xyz/funnelbarn/internal/tracing"
 )
 
@@ -30,12 +31,17 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if s.db != nil {
-		if err := s.db.Ping(ctx); err != nil {
-			// Warn: the 503 below is the signal. The prober acts on it, and the
-			// WorkloadUnavailable alerts report an outage that lasts. A single
-			// ping that outruns its budget, such as during a node stall, lost
-			// no data and must not open an issue (FUN-59).
-			slog.WarnContext(ctx, "health check db ping failed",
+		start := time.Now()
+		err := s.db.Ping(ctx)
+		metrics.HealthPingSeconds.Observe(time.Since(start).Seconds())
+		if err != nil {
+			// The level comes from the stall tracker: Warn for a ping that
+			// outruns its budget, such as during a node stall, which lost no
+			// data and must not open an issue (FUN-59); Error once when the
+			// stalls add up to an incident (spec 012 FR-024). The 503 below is
+			// the signal the prober acts on.
+			level, outage := s.pingOutage.Fail()
+			slog.Log(ctx, level, "health check db ping failed", outage,
 				"err", err, "handled", true, "timeout", healthPingTimeout.String())
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 				"status": "unhealthy",
@@ -43,6 +49,9 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 				"time":   time.Now().UTC().Format(time.RFC3339),
 			})
 			return
+		}
+		if lasted, ok := s.pingOutage.Recover(); ok {
+			slog.InfoContext(ctx, "health check db ping recovered", "lasted", lasted.Round(time.Millisecond).String())
 		}
 	}
 
