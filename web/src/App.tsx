@@ -23,30 +23,13 @@ import EventMapping from './pages/EventMapping'
 import FirstRunWizard from './components/wizards/FirstRunWizard'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { trackPageView } from './lib/analytics'
+import { FullPageSpinner } from './components/ui/FullPageSpinner'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth()
 
   if (isLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#0f1117',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div style={{
-          width: 32,
-          height: 32,
-          border: '3px solid #2a2d3a',
-          borderTopColor: '#f59e0b',
-          borderRadius: '50%',
-          animation: 'spin 0.7s linear infinite',
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   if (!user) {
@@ -60,25 +43,7 @@ function RootRedirect() {
   const { user, isLoading } = useAuth()
 
   if (isLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#0f1117',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div style={{
-          width: 32,
-          height: 32,
-          border: '3px solid #2a2d3a',
-          borderTopColor: '#f59e0b',
-          borderRadius: '50%',
-          animation: 'spin 0.7s linear infinite',
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   // Authenticated users skip the marketing landing and go straight to their
@@ -99,25 +64,7 @@ function AuthedHome() {
   const { projects, isLoading } = useProjects()
 
   if (isLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#0f1117',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div style={{
-          width: 32,
-          height: 32,
-          border: '3px solid #2a2d3a',
-          borderTopColor: '#f59e0b',
-          borderRadius: '50%',
-          animation: 'spin 0.7s linear infinite',
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   if (projects.length === 0) {
@@ -136,25 +83,7 @@ function DefaultProjectRoute({ base }: { base: string }) {
   const target = useEffectiveProjectId()
 
   if (isLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#0f1117',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <div style={{
-          width: 32,
-          height: 32,
-          border: '3px solid #2a2d3a',
-          borderTopColor: '#f59e0b',
-          borderRadius: '50%',
-          animation: 'spin 0.7s linear infinite',
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   if (projects.length === 0) {
