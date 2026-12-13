@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
 import { api, DashboardData } from '../lib/api'
 import { useProjects } from '../lib/projects'
 import { trackEvent } from '../lib/analytics'
-import { reportError } from '../lib/bugbarn'
 import { C } from '../lib/theme'
 import { useTopFunnelRate } from '../lib/useTopFunnelRate'
+import { useDashboardData } from '../lib/useDashboardData'
 import {
   CreateProjectModal, EventsChartCard, NoProjectState, ProjectGrid, RangeTabs, ReferrerCard,
   StatCards, TopPagesCard, buildChartData, buildReferrerData, calcTrend,
@@ -16,9 +16,6 @@ export default function Dashboard() {
   const { projectId } = useParams<{ projectId?: string }>()
   const navigate = useNavigate()
   const { projects, refetch: refetchProjects, selectedEnvironment } = useProjects()
-  const [data, setData] = useState<DashboardData | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [range, setRange] = useState('7d')
   const [showCreateProject, setShowCreateProject] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
@@ -43,16 +40,7 @@ export default function Dashboard() {
     }
   }
 
-  useEffect(() => {
-    if (!projectId) return
-    setLoading(true)
-    setError(null)
-    api.getDashboard(projectId, range, selectedEnvironment)
-      .then(setData)
-      .catch((e: unknown) => { reportError(e, { source: 'Dashboard.getDashboard' }); setError(String(e)) })
-      .finally(() => setLoading(false))
-  }, [projectId, range, selectedEnvironment])
-
+  const { data, loading, error } = useDashboardData(projectId, range, selectedEnvironment)
   const topFunnelRate = useTopFunnelRate(projectId, selectedEnvironment)
 
   const chartData = buildChartData(data, range)
