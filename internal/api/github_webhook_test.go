@@ -40,17 +40,16 @@ func newWebhookStack(t *testing.T, secret string) *webhookStack {
 	handler := ingest.NewHandler(auth.New("test-key"), sp, 0)
 	userAuth, _ := auth.NewUserAuthenticator("", "", "")
 	srv := NewServer(ServerConfig{
-		Ingest:              handler,
-		Projects:            service.NewProjectService(store),
-		Events:              service.NewEventService(store),
-		UserAuth:            userAuth,
-		SessionManager:      auth.NewSessionManager("test-secret", time.Hour),
-		WebSessions:         service.NewWebSessionService(store),
-		PublicURL:           "http://localhost",
-		IngestRatePerMinute: 1000,
-		IngestRateBurst:     1000,
-		DB:                  store,
-		Version:             "test",
+		Ingest:         handler,
+		Projects:       service.NewProjectService(store),
+		Events:         service.NewEventService(store),
+		UserAuth:       userAuth,
+		SessionManager: auth.NewSessionManager("test-secret", time.Hour),
+		WebSessions:    service.NewWebSessionService(store),
+		PublicURL:      "http://localhost",
+		IngestRate:     RateLimit{PerMinute: 1000, Burst: 1000},
+		DB:             store,
+		Version:        "test",
 
 		GitHubWebhookSecret:  secret,
 		GitHubWebhookProject: "agents",
