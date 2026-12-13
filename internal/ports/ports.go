@@ -227,7 +227,7 @@ type RecordingQueries interface {
 	ListOldRecordings(ctx context.Context, before time.Time) ([]domain.Recording, error)
 	ListBrokenRecordings(ctx context.Context) ([]domain.Recording, error)
 	ListBotRecordings(ctx context.Context) ([]domain.Recording, error)
-	FlagEvaluationsForSession(ctx context.Context, sessionID, projectID string) ([]domain.FlagEvaluationEntry, error)
+	FlagEvaluationsForSession(ctx context.Context, projectID, sessionID string) ([]domain.FlagEvaluationEntry, error)
 	LookupTrace(ctx context.Context, projectID, traceID string) (domain.TraceLookup, bool, error)
 	TracesForRecording(ctx context.Context, recordingID string) ([]domain.TraceLink, error)
 }
