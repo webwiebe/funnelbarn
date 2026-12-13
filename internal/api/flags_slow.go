@@ -11,6 +11,7 @@ import (
 
 	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
+	"github.com/wiebe-xyz/funnelbarn/internal/metrics"
 	"github.com/wiebe-xyz/funnelbarn/internal/service"
 )
 
@@ -111,6 +112,15 @@ func (l *slowLogLimiter) allow(projectID string, now time.Time) (bool, int) {
 	n := st.suppressed
 	st.last, st.suppressed = now, 0
 	return true, n
+}
+
+// finishEvaluate closes one evaluate request: it stamps the evaluation phase,
+// observes its duration and reports the timings. Handlers defer it with the
+// time the evaluation started.
+func (s *Server) finishEvaluate(ctx context.Context, span trace.Span, projectID, flagKey string, timing evalTiming, evalStart time.Time, submitWait *service.SubmitWait) {
+	timing.eval = time.Since(evalStart)
+	metrics.FlagEvaluationDuration.Observe(timing.eval.Seconds())
+	s.reportEvaluate(ctx, span, projectID, flagKey, timing.phases(), submitWait.Total(), s.currentReadPoolWait()-timing.poolWait)
 }
 
 // reportEvaluate records the evaluate's timings on its span and logs when the
