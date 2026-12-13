@@ -911,3 +911,29 @@ func TestFlagService_EvaluateFlag_MissingVariantLogsWarnOncePerFlag(t *testing.T
 	evaluate("other")
 	require.Equal(t, 2, strings.Count(logs.String(), "level=WARN"), "a second flag gets its own report: %s", logs.String())
 }
+
+// A targeting rule on a config flag still serves its variant, and the read
+// still writes no evaluation row.
+func TestEvaluateFlag_ConfigKindTargetingMatchRecordsNothing(t *testing.T) {
+	store := mock.New()
+	svc := service.NewFlagService(store)
+	rulesJSON, _ := json.Marshal([]service.TargetingRule{{
+		Name: "Canary", Variant: "canary", Match: "all",
+		Conditions: []service.TargetingCondition{{ContextKey: "pod", Operator: "eq", Value: "canary"}},
+	}})
+	variantsJSON, _ := json.Marshal(map[string]any{"default": float64(250), "canary": float64(500)})
+	_, err := svc.CreateFlag(context.Background(), domain.FeatureFlag{
+		ProjectID: "proj-1", FlagKey: "daily_cap", Name: "daily_cap", FlagType: "number",
+		Variants: string(variantsJSON), DefaultVariant: "default", Split: `{"default":100}`,
+		TargetingRules: string(rulesJSON), Status: "active", Kind: domain.FlagKindConfig,
+	})
+	require.NoError(t, err)
+
+	res, err := svc.EvaluateFlag(context.Background(), "proj-1", "daily_cap", map[string]any{"pod": "canary"})
+	require.NoError(t, err)
+	require.Equal(t, "TARGETING_MATCH", res.Reason)
+	require.Equal(t, float64(500), res.Value)
+	require.Equal(t, "Canary", res.FlagMetadata["evaluated_rule_name"])
+	require.NotZero(t, res.CacheMaxAgeSeconds)
+	require.Empty(t, store.RecordedEvaluations())
+}

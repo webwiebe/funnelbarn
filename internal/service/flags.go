@@ -229,96 +229,95 @@ func (svc *FlagService) evaluateFlag(ctx context.Context, projectID, flagKey str
 		return FlagEvalResult{}, fmt.Errorf("read flag %s: %w", flagKey, err)
 	}
 
+	targetingKey := evalTargetingKey(evalContext)
+	out := svc.resolveFlag(flag, evalContext, targetingKey)
+	if out.reason != "DISABLED" {
+		span.SetAttributes(attribute.String("flag.kind", flag.Kind), attribute.Bool("flag.preview", !record))
+	}
+	if out.missing != nil {
+		return svc.ruleVariantMissing(ctx, span, flag, out.rule, out.missing), nil
+	}
+
+	span.SetAttributes(attribute.String("flag.reason", out.reason))
+	if out.reason != "DISABLED" {
+		span.SetAttributes(attribute.String("flag.variant", out.variant))
+	}
+	result := FlagEvalResult{
+		Value:              out.value,
+		Variant:            out.variant,
+		Reason:             out.reason,
+		FlagKey:            flag.FlagKey,
+		CacheMaxAgeSeconds: svc.cacheHintSeconds(flag),
+	}
+	if out.reason == "TARGETING_MATCH" {
+		span.SetAttributes(attribute.String("flag.rule_name", out.rule))
+		result.FlagMetadata = map[string]any{"evaluated_rule_name": out.rule}
+	}
+	if record && out.recordPath != "" {
+		svc.recordEvaluation(ctx, flag, out.variant, targetingKey, contextString(evalContext, "session_id"), contextKeyNames(evalContext), out.recordPath)
+	}
+	return result, nil
+}
+
+// flagOutcome is how one flag resolved for one context: what to serve and why.
+// resolveFlag builds it, and evaluateFlag turns it into the result, the span
+// attributes and the analytics row, so each of those happens once.
+type flagOutcome struct {
+	variant string
+	value   any
+	reason  string // DISABLED, TARGETING_MATCH, STATIC or SPLIT
+	rule    string // the matched rule, for TARGETING_MATCH and for missing
+	// missing is set when the matched rule names a variant the flag lacks.
+	missing error
+	// recordPath names the analytics row ("targeting" or "split"); empty
+	// writes none.
+	recordPath string
+}
+
+// resolveFlag decides the variant for a flag and a context without side effects.
+func (svc *FlagService) resolveFlag(flag domain.FeatureFlag, evalContext map[string]any, targetingKey string) flagOutcome {
 	if flag.Status != "active" {
-		span.SetAttributes(attribute.String("flag.reason", "DISABLED"))
 		val, _ := variantValue(flag.Variants, flag.DefaultVariant)
-		return FlagEvalResult{
-			Value:              val,
-			Variant:            flag.DefaultVariant,
-			Reason:             "DISABLED",
-			FlagKey:            flag.FlagKey,
-			CacheMaxAgeSeconds: svc.cacheHintSeconds(flag),
-		}, nil
+		return flagOutcome{variant: flag.DefaultVariant, value: val, reason: "DISABLED"}
 	}
-
-	// A config flag is a singleton value polled by a server: no user, no bucket,
-	// no conversion. Recording a row per read would write thousands a day for a
-	// value that changes twice, and would drown the flag's own analytics in
-	// machine reads.
-	static := flag.Kind == domain.FlagKindConfig
-	records := record && !static
-	span.SetAttributes(attribute.String("flag.kind", flag.Kind), attribute.Bool("flag.preview", !record))
-
-	targetingKey := contextString(evalContext, "targetingKey")
-	if targetingKey == "" {
-		targetingKey = contextString(evalContext, "targeting_key")
-	}
-	if targetingKey == "" {
-		targetingKey = contextString(evalContext, "session_id")
-	}
-	sessionID := contextString(evalContext, "session_id")
-
-	ctxKeys := contextKeyNames(evalContext)
 
 	if variant, ruleName, matched := evaluateTargetingRules(flag.TargetingRules, evalContext); matched {
-		val, variantErr := variantValue(flag.Variants, variant)
-		if variantErr != nil {
-			return svc.ruleVariantMissing(ctx, span, flag, ruleName, variantErr), nil
+		val, err := variantValue(flag.Variants, variant)
+		if err != nil {
+			return flagOutcome{reason: "ERROR", rule: ruleName, missing: err}
 		}
-		span.SetAttributes(
-			attribute.String("flag.variant", variant),
-			attribute.String("flag.reason", "TARGETING_MATCH"),
-			attribute.String("flag.rule_name", ruleName),
-		)
-		if records {
-			svc.recordEvaluation(ctx, flag, variant, targetingKey, sessionID, ctxKeys, "targeting")
+		out := flagOutcome{variant: variant, value: val, reason: "TARGETING_MATCH", rule: ruleName}
+		if flag.Kind != domain.FlagKindConfig {
+			out.recordPath = "targeting"
 		}
-		return FlagEvalResult{
-			Value:              val,
-			Variant:            variant,
-			Reason:             "TARGETING_MATCH",
-			FlagKey:            flag.FlagKey,
-			FlagMetadata:       map[string]any{"evaluated_rule_name": ruleName},
-			CacheMaxAgeSeconds: svc.cacheHintSeconds(flag),
-		}, nil
+		return out
 	}
 
 	// A config flag holds one value for everyone. Bucketing it by targeting key
 	// would let separate pods read different values for the same setting, which
-	// is exactly the failure the kind exists to prevent.
-	if static {
+	// is exactly the failure the kind exists to prevent. It is also a singleton
+	// value polled by a server: no user, no bucket, no conversion. Recording a
+	// row per read would write thousands a day for a value that changes twice,
+	// and would drown the flag's own analytics in machine reads.
+	if flag.Kind == domain.FlagKindConfig {
 		val, _ := variantValue(flag.Variants, flag.DefaultVariant)
-		span.SetAttributes(
-			attribute.String("flag.variant", flag.DefaultVariant),
-			attribute.String("flag.reason", "STATIC"),
-		)
-		return FlagEvalResult{
-			Value:              val,
-			Variant:            flag.DefaultVariant,
-			Reason:             "STATIC",
-			FlagKey:            flag.FlagKey,
-			CacheMaxAgeSeconds: svc.cacheHintSeconds(flag),
-		}, nil
+		return flagOutcome{variant: flag.DefaultVariant, value: val, reason: "STATIC"}
 	}
 
 	variant := resolveVariant(flag.Split, flag.FlagKey, targetingKey, flag.DefaultVariant)
 	val, _ := variantValue(flag.Variants, variant)
+	return flagOutcome{variant: variant, value: val, reason: "SPLIT", recordPath: "split"}
+}
 
-	span.SetAttributes(
-		attribute.String("flag.variant", variant),
-		attribute.String("flag.reason", "SPLIT"),
-	)
-
-	if records {
-		svc.recordEvaluation(ctx, flag, variant, targetingKey, sessionID, ctxKeys, "split")
+// evalTargetingKey is the key a split buckets on: the OpenFeature targetingKey,
+// then targeting_key, then the session id.
+func evalTargetingKey(evalContext map[string]any) string {
+	for _, k := range []string{"targetingKey", "targeting_key", "session_id"} {
+		if v := contextString(evalContext, k); v != "" {
+			return v
+		}
 	}
-
-	return FlagEvalResult{
-		Value:   val,
-		Variant: variant,
-		Reason:  "SPLIT",
-		FlagKey: flag.FlagKey,
-	}, nil
+	return ""
 }
 
 // recordEvaluation writes the analytics row for one evaluation. It is
