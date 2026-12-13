@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import type { FeatureFlag, TargetingRule } from '../../lib/api'
 import { trackEvent } from '../../lib/analytics'
-import { parseFlagFormState } from '../../pages/Flags'
 import {
-  booleanRuleChoices, booleanShape, storedConfigDefault, configBooleanValue, configDefaultName, configTypeOf, initialConfigValue,
+  booleanRuleChoices, booleanShape, parseFlagFormState, storedConfigDefault, configBooleanValue, configDefaultName, configTypeOf, initialConfigValue,
   initialConfigVariants, resolveConfigShape, ruleVariants, stringShape,
   type ConfigType, type ConfigVariantRow, type StringVariantRow,
 } from './shape'
