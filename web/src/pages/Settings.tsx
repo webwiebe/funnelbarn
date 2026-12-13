@@ -1,26 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Globe, ShieldOff, Video } from 'lucide-react'
 import { ToggleSwitch, PillOptions } from '../components/settings/SettingsControls'
+import { SettingsCard } from '../components/settings/SettingsCard'
 import Shell from '../components/shell/Shell'
 import { api, ApiKey } from '../lib/api'
 import { useProjects, useEffectiveProjectId } from '../lib/projects'
 import { CopyButton } from '../components/ui/CopyButton'
 import { reportError } from '../lib/bugbarn'
+import { C } from '../lib/theme'
 import { ProjectSettings } from '../components/settings/ProjectSettings'
 import { ApiKeySettings } from '../components/settings/ApiKeySettings'
 import { McpSettings } from '../components/settings/McpSettings'
 import { RetentionSettings } from '../components/settings/RetentionSettings'
-
-const C = {
-  bg: '#0f1117',
-  surface: '#1a1d27',
-  border: '#2a2d3a',
-  amber: '#f59e0b',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  error: '#ef4444',
-  success: '#10b981',
-}
 
 function parseInstanceSettings(settings: Record<string, string> | undefined) {
   const rate = parseFloat(settings?.recording_sample_rate ?? '1')
@@ -249,13 +240,7 @@ export default function Settings() {
       />
 
       {/* Embed snippet */}
-      <div style={{
-        background: C.surface,
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        overflow: 'hidden',
-        marginBottom: '2rem',
-      }}>
+      <SettingsCard>
         <div style={{ padding: '1.25rem 1.5rem', borderBottom: `1px solid ${C.border}` }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Tracking snippet</div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
@@ -303,7 +288,7 @@ export default function Settings() {
             </div>
           </div>
         </div>
-      </div>
+      </SettingsCard>
 
       <ApiKeySettings
         apiKeys={apiKeys}
@@ -319,13 +304,7 @@ export default function Settings() {
       <RetentionSettings />
 
       {/* Data Collection */}
-      <div style={{
-        background: C.surface,
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        overflow: 'hidden',
-        marginBottom: '2rem',
-      }}>
+      <SettingsCard>
         <div style={{ padding: '1.25rem 1.5rem', borderBottom: `1px solid ${C.border}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Globe size={16} color={C.amber} />
@@ -364,16 +343,10 @@ export default function Settings() {
         </div>
 
         <AnonymizeForm />
-      </div>
+      </SettingsCard>
 
       {/* Session Recordings */}
-      <div style={{
-        background: C.surface,
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        overflow: 'hidden',
-        marginBottom: '2rem',
-      }}>
+      <SettingsCard>
         <div style={{ padding: '1.25rem 1.5rem', borderBottom: `1px solid ${C.border}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Video size={16} color={C.amber} />
@@ -436,7 +409,7 @@ export default function Settings() {
             {savingRecording ? 'Saving…' : 'Save recording settings'}
           </button>
         </div>
-      </div>
+      </SettingsCard>
     </Shell>
   )
 }
