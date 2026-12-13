@@ -63,13 +63,13 @@ class Stub:
 
 
 class SpanLookupTest(unittest.TestCase):
-    def run_script(self, answers: list, wait: str, require: str = "1"):
+    def run_script(self, answers: list, wait: str, require: str = "1", probe: str = "1"):
         stub = Stub(answers)
         self.addCleanup(stub.server.server_close)
         self.addCleanup(stub.server.shutdown)
         env = {
             "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-            "PROBE_SECONDS": "1",
+            "PROBE_SECONDS": probe,
             "SPANBARN_URL": stub.url,
             "SPANBARN_TOKEN": "stub",
             "SPANBARN_REQUIRE": require,
@@ -107,6 +107,14 @@ class SpanLookupTest(unittest.TestCase):
         result, _ = self.run_script([EMPTY], wait="0", require="0")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("WARN", result.stderr)
+
+
+    def test_a_deadline_already_past_still_takes_one_probe_sample(self):
+        # A host that stalls past the deadline before the first check used to
+        # report "no probe samples were taken".
+        result, _ = self.run_script([FOUND], wait="60", probe="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("samples=1 ", result.stdout)
 
 
 if __name__ == "__main__":
