@@ -5,6 +5,9 @@ import { useProjects } from '../lib/projects'
 import { api, ApiError } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
 import { C } from '../lib/theme'
+import { useAuthFailed } from '../lib/useAuthFailed'
+import { ErrorBanner, FormField } from '../components/auth/LoginParts'
+import { FullPageSpinner } from '../components/ui/FullPageSpinner'
 
 type AuthMode =
   | { kind: 'loading' }
@@ -14,7 +17,7 @@ type AuthMode =
 function useAuthMode(): { mode: AuthMode; authError: boolean; localAuthAvailable: boolean } {
   const [mode, setMode] = useState<AuthMode>({ kind: 'loading' })
   const [localAuthAvailable, setLocalAuthAvailable] = useState(false)
-  const authError = new URLSearchParams(window.location.search).get('error') === 'auth_failed'
+  const authError = useAuthFailed()
 
   useEffect(() => {
     api.getClientConfig().then((cfg) => {
@@ -92,18 +95,7 @@ function RedirectView({ url, authError, localAuthAvailable }: { url: string; aut
     <Card>
       {authError ? (
         <>
-          <div style={{
-            background: 'rgba(239,68,68,0.1)',
-            border: '1px solid rgba(239,68,68,0.3)',
-            borderRadius: 8,
-            padding: '0.75rem 1rem',
-            color: C.error,
-            fontSize: 14,
-            marginBottom: '1.25rem',
-            textAlign: 'center',
-          }}>
-            SSO login failed. Please try again.
-          </div>
+          <ErrorBanner centered>SSO login failed. Please try again.</ErrorBanner>
           <a
             href={url}
             style={{
@@ -174,7 +166,7 @@ function LocalLoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const authError = new URLSearchParams(window.location.search).get('error') === 'auth_failed'
+  const authError = useAuthFailed()
   useEffect(() => {
     if (authError) setError('Login failed. Please try again.')
   }, [authError])
@@ -203,75 +195,12 @@ function LocalLoginForm() {
 
   return (
     <Card>
-      {error && (
-        <div style={{
-          background: 'rgba(239,68,68,0.1)',
-          border: '1px solid rgba(239,68,68,0.3)',
-          borderRadius: 8,
-          padding: '0.75rem 1rem',
-          color: C.error,
-          fontSize: 14,
-          marginBottom: '1.25rem',
-        }}>
-          {error}
-        </div>
-      )}
+      {error && <ErrorBanner>{error}</ErrorBanner>}
       <form onSubmit={handleSubmit}>
-        <div style={{ marginBottom: '1rem' }}>
-          <label htmlFor="username" style={{ display: 'block', fontSize: 13, color: C.muted, marginBottom: 6, fontWeight: 500 }}>
-            Username
-          </label>
-          <input
-            id="username"
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            autoFocus
-            autoComplete="username"
-            style={{
-              width: '100%',
-              background: C.bg,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: '0.65rem 0.875rem',
-              color: C.text,
-              fontSize: 15,
-              outline: 'none',
-              boxSizing: 'border-box',
-              transition: 'border-color 0.15s',
-            }}
-            onFocus={(e) => (e.target.style.borderColor = C.amber)}
-            onBlur={(e) => (e.target.style.borderColor = C.border)}
-          />
-        </div>
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label htmlFor="password" style={{ display: 'block', fontSize: 13, color: C.muted, marginBottom: 6, fontWeight: 500 }}>
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-            style={{
-              width: '100%',
-              background: C.bg,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: '0.65rem 0.875rem',
-              color: C.text,
-              fontSize: 15,
-              outline: 'none',
-              boxSizing: 'border-box',
-              transition: 'border-color 0.15s',
-            }}
-            onFocus={(e) => (e.target.style.borderColor = C.amber)}
-            onBlur={(e) => (e.target.style.borderColor = C.border)}
-          />
-        </div>
+        <FormField id="username" label="Username" type="text" value={username} onChange={setUsername}
+          autoComplete="username" autoFocus marginBottom="1rem" />
+        <FormField id="password" label="Password" type="password" value={password} onChange={setPassword}
+          autoComplete="current-password" marginBottom="1.5rem" />
         <button
           type="submit"
           disabled={submitting}
@@ -304,18 +233,7 @@ export default function Login() {
   }
 
   if (mode.kind === 'loading') {
-    return (
-      <div style={{ minHeight: '100vh', background: '#0f1117', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{
-          width: 32, height: 32,
-          border: '3px solid #2a2d3a',
-          borderTopColor: '#f59e0b',
-          borderRadius: '50%',
-          animation: 'spin 0.7s linear infinite',
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    )
+    return <FullPageSpinner />
   }
 
   if (mode.kind === 'redirect') {
