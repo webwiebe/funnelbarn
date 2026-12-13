@@ -15,7 +15,9 @@ import (
 
 const (
 	// maxRetries is how many times a record may fail before it is dead-lettered.
-	maxRetries = 3
+	// The worker ticks every second, so this is a retry budget of about 12
+	// seconds, longer than a disk stall on the node.
+	maxRetries = 12
 	// rotateThreshold is the spool file size at which the worker rotates it.
 	rotateThreshold = 64 << 20 // 64 MiB
 )

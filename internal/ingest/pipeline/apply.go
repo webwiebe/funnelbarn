@@ -142,10 +142,14 @@ func (a *Applier) applyEntries(ctx context.Context, spoolDir string, entries []s
 				stage = "process"
 			}
 			retryCounts[record.IngestID]++
-			slog.Error("worker "+stage+" record",
+			// Warn: the next tick tries again, and the dead-letter line below
+			// is the Error. A stall of the disk fails one attempt and passes
+			// the next, which must not open a BugBarn issue.
+			slog.Warn("worker "+stage+" record",
 				"ingest_id", record.IngestID,
 				"attempt", retryCounts[record.IngestID],
 				"err", err,
+				"handled", true,
 			)
 			if retryCounts[record.IngestID] >= maxRetries {
 				slog.Error("worker dead-lettering record after "+stage+" failures",

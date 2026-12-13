@@ -48,7 +48,7 @@ func poolAttr(pool string) attribute.KeyValue {
 // readOnlyDSN builds the DSN of the read pool for the database at absPath.
 func readOnlyDSN(absPath string) string {
 	u := url.URL{Scheme: "file", Path: filepath.ToSlash(absPath)}
-	return u.String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	return u.String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)"
 }
 
 // isFileDB reports whether path names an on-disk database that a second pool
@@ -77,7 +77,7 @@ func Open(path string) (*Store, error) {
 	// otel.SetMeterProvider call. Open must therefore run AFTER
 	// tracing.InitMetrics has installed the real MeterProvider, or the
 	// db.sql.* histograms are silently bound to the no-op default forever.
-	dsn := path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	dsn := path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)"
 	db, err := otelsql.Open("sqlite", dsn,
 		otelsql.WithAttributes(semconv.DBSystemSqlite, poolAttr("write")),
 		otelsql.WithSpanOptions(otelsql.SpanOptions{

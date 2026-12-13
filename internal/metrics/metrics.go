@@ -21,6 +21,32 @@ var (
 		Buckets: prometheus.DefBuckets,
 	}, []string{"method", "path"})
 
+	// Stalls. The node's disk and the shared Valkey stall now and then; these
+	// show how often and for how long, so the alert threshold comes from data.
+	//
+	// ValkeyCallSeconds is the round trip of one Valkey call, by op. Receive is
+	// left out, because it blocks by design.
+	ValkeyCallSeconds = promauto.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "funnelbarn_valkey_call_seconds",
+		Help:    "Round trip of one Valkey call, by operation.",
+		Buckets: []float64{0.001, 0.005, 0.025, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10},
+	}, []string{"op"})
+
+	// ValkeyTimeouts counts Valkey calls that ran out of time, by op.
+	ValkeyTimeouts = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "funnelbarn_valkey_timeouts_total",
+		Help: "Valkey calls that ran out of time, by operation.",
+	}, []string{"op"})
+
+	// HealthPingSeconds is how long the database ping behind /api/v1/health
+	// took. The probes call it every few seconds, so it samples the disk
+	// without a scan of its own.
+	HealthPingSeconds = promauto.NewHistogram(prometheus.HistogramOpts{
+		Name:    "funnelbarn_health_ping_seconds",
+		Help:    "Duration of the database ping behind the health and ready probes.",
+		Buckets: []float64{0.001, 0.005, 0.025, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10},
+	})
+
 	// Ingest pipeline
 	EventsIngested = promauto.NewCounter(prometheus.CounterOpts{
 		Name: "funnelbarn_events_ingested_total",
