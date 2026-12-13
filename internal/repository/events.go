@@ -58,6 +58,26 @@ func (s *ReadStore) CountEvents(ctx context.Context, projectID string, from, to 
 	return n, err
 }
 
+// queryList runs q and collects one value per row with scan. It returns a nil
+// slice when no row matches, like the hand-written loops it replaces.
+func queryList[T any](ctx context.Context, db *sql.DB, q string, args []any, scan func(*sql.Rows) (T, error)) ([]T, error) {
+	rows, err := db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []T
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
 // TopPages returns the most visited pages for a project in a time range.
 func (s *ReadStore) TopPages(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.PageStat, error) {
 	if limit <= 0 {
@@ -70,21 +90,10 @@ func (s *ReadStore) TopPages(ctx context.Context, projectID string, from, to tim
 		GROUP BY url
 		ORDER BY views DESC
 		LIMIT ?`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var stats []domain.PageStat
-	for rows.Next() {
-		var ps domain.PageStat
-		if err := rows.Scan(&ps.URL, &ps.Views); err != nil {
-			return nil, err
-		}
-		stats = append(stats, ps)
-	}
-	return stats, rows.Err()
+	return queryList(ctx, s.rdb, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (ps domain.PageStat, err error) {
+		err = rows.Scan(&ps.URL, &ps.Views)
+		return
+	})
 }
 
 // TopReferrers returns the most common referrer domains.
@@ -99,46 +108,10 @@ func (s *ReadStore) TopReferrers(ctx context.Context, projectID string, from, to
 		GROUP BY referrer_domain
 		ORDER BY visits DESC
 		LIMIT ?`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var stats []domain.ReferrerStat
-	for rows.Next() {
-		var rs domain.ReferrerStat
-		if err := rows.Scan(&rs.Domain, &rs.Visits); err != nil {
-			return nil, err
-		}
-		stats = append(stats, rs)
-	}
-	return stats, rows.Err()
-}
-
-// EventTimeSeries returns hourly event counts for a project over a time range.
-func (s *ReadStore) EventTimeSeries(ctx context.Context, projectID string, from, to time.Time, env string) ([]domain.TimeSeriesPoint, error) {
-	const q = `
-		SELECT substr(occurred_at, 1, 13) || ':00:00Z' as hour, COUNT(*) as count
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
-		GROUP BY hour
-		ORDER BY hour`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var series []domain.TimeSeriesPoint
-	for rows.Next() {
-		var p domain.TimeSeriesPoint
-		if err := rows.Scan(&p.Time, &p.Count); err != nil {
-			return nil, err
-		}
-		series = append(series, p)
-	}
-	return series, rows.Err()
+	return queryList(ctx, s.rdb, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (rs domain.ReferrerStat, err error) {
+		err = rows.Scan(&rs.Domain, &rs.Visits)
+		return
+	})
 }
 
 // topUTMColumn executes the common UTM breakdown query for the given column.
@@ -154,21 +127,10 @@ func topUTMColumn(ctx context.Context, db *sql.DB, projectID, column, env string
 		GROUP BY %s
 		ORDER BY count DESC
 		LIMIT ?`, column, column, column)
-	rows, err := db.QueryContext(ctx, q, projectID, from, to, env, env, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var stats []domain.UTMStat
-	for rows.Next() {
-		var us domain.UTMStat
-		if err := rows.Scan(&us.Value, &us.Count); err != nil {
-			return nil, err
-		}
-		stats = append(stats, us)
-	}
-	return stats, rows.Err()
+	return queryList(ctx, db, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (us domain.UTMStat, err error) {
+		err = rows.Scan(&us.Value, &us.Count)
+		return
+	})
 }
 
 // TopUTMSources returns the most common UTM sources.
