@@ -22,13 +22,18 @@ export function buildTraceparent(traceId: string, spanId: string): string {
   return `00-${traceId}-${spanId}-01`;
 }
 
-/** randomHex returns `bytes` cryptographically-random bytes as a lowercase hex string. */
-export function randomHex(bytes: number): string {
-  const arr = new Uint8Array(bytes);
+/** randomBytes returns `n` cryptographically-random bytes, falling back to Math.random when crypto is missing. */
+export function randomBytes(n: number): Uint8Array {
+  const arr = new Uint8Array(n);
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(arr);
   } else {
     for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
   }
-  return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return arr;
+}
+
+/** randomHex returns `bytes` cryptographically-random bytes as a lowercase hex string. */
+export function randomHex(bytes: number): string {
+  return Array.from(randomBytes(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

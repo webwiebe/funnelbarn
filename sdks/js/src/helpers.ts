@@ -1,5 +1,5 @@
 import type { EventPayload, FunnelBarnOptions, RecordingRule, SessionSignals } from "./types.js";
-import { randomHex } from "./trace-context.js";
+import { randomBytes, randomHex } from "./trace-context.js";
 
 /**
  * Reduces whatever was configured to a base URL. `endpoint` is the server root
@@ -18,12 +18,7 @@ export function generateSessionID(): string {
 }
 
 export function generateUUID(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
+  const bytes = randomBytes(16);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes)
@@ -87,21 +82,17 @@ export function detectReferrer(): string | undefined {
   return undefined;
 }
 
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
+
 export function extractUTMs(url?: string): Partial<EventPayload> {
   if (!url) return {};
   try {
     const u = new URL(url);
     const result: Partial<EventPayload> = {};
-    if (u.searchParams.get("utm_source"))
-      result.utm_source = u.searchParams.get("utm_source")!;
-    if (u.searchParams.get("utm_medium"))
-      result.utm_medium = u.searchParams.get("utm_medium")!;
-    if (u.searchParams.get("utm_campaign"))
-      result.utm_campaign = u.searchParams.get("utm_campaign")!;
-    if (u.searchParams.get("utm_term"))
-      result.utm_term = u.searchParams.get("utm_term")!;
-    if (u.searchParams.get("utm_content"))
-      result.utm_content = u.searchParams.get("utm_content")!;
+    for (const key of UTM_KEYS) {
+      const value = u.searchParams.get(key);
+      if (value) result[key] = value;
+    }
     return result;
   } catch {
     return {};

@@ -1,6 +1,8 @@
 import { describe, it, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { FunnelBarnClient, parseTraceparent, buildTraceparent } from '../dist/esm/index.js';
+import { extractUTMs, generateUUID } from '../dist/esm/helpers.js';
+import { randomBytes, randomHex } from '../dist/esm/trace-context.js';
 import { splitByBudget, RECORDING_CHUNK_BUDGET_BYTES } from '../dist/esm/recording-chunks.js';
 
 // defineWritable temporarily overrides a global (e.g. window) and returns a restore fn.
@@ -665,5 +667,26 @@ describe('recording chunk size (#349)', () => {
     // 1000 euro signs are 3000 bytes but 1000 UTF-16 units.
     const groups = splitByBudget([{ s: '€'.repeat(1000) }, { s: '€'.repeat(1000) }], 4000);
     assert.equal(groups.length, 2);
+  });
+});
+
+describe('campaign and random helpers', () => {
+  it('extracts only the utm parameters that carry a value', () => {
+    assert.deepEqual(
+      extractUTMs('https://x.test/p?utm_source=news&utm_medium=&utm_campaign=spring&utm_term=a+b&utm_content=top&other=1'),
+      { utm_source: 'news', utm_campaign: 'spring', utm_term: 'a b', utm_content: 'top' },
+    );
+  });
+
+  it('returns nothing for a missing or invalid url', () => {
+    assert.deepEqual(extractUTMs(), {});
+    assert.deepEqual(extractUTMs('not a url'), {});
+    assert.deepEqual(extractUTMs('https://x.test/p'), {});
+  });
+
+  it('builds hex ids and a v4 uuid from randomBytes', () => {
+    assert.equal(randomBytes(8).length, 8);
+    assert.match(randomHex(16), /^[0-9a-f]{32}$/);
+    assert.match(generateUUID(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
