@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { FlagDetail } from './Flags'
+import { FlagDetail } from '../components/flags/FlagDetail'
 import type { FeatureFlag, FlagAnalysis } from '../lib/api'
 
 const mockApi = vi.hoisted(() => ({

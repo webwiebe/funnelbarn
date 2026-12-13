@@ -7,7 +7,7 @@ import { trackEvent } from '../../lib/analytics'
 import { Skeleton } from '../ui/Skeleton'
 import { C, statusBadge, originBadge, StatCard } from './shared'
 import { flagDate } from './flagListQuery'
-import { toggleConfigBoolean } from './shape'
+import { safeParse, toggleConfigBoolean } from './shape'
 import type { useFlagAnalysis } from './useFlagAnalysis'
 
 // alignBooleanSplit produces a new split where the *new default* is always
@@ -22,8 +22,7 @@ import type { useFlagAnalysis } from './useFlagAnalysis'
 // - {on:80, off:20}, toggling default on→off → {off:80, on:20}. Rollout
 //   percentage preserved, sides swapped.
 export function alignBooleanSplit(splitJSON: string, newDefault: 'on' | 'off'): string {
-  let current: Record<string, number>
-  try { current = JSON.parse(splitJSON) as Record<string, number> } catch { current = {} }
+  const current = safeParse<Record<string, number>>(splitJSON, {})
   const a = current.on ?? 0
   const b = current.off ?? 0
   const majority = Math.max(a, b)

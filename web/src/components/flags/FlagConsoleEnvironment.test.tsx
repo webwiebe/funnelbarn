@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { FeatureFlag } from '../../lib/api'
-import { FlagDetail } from '../../pages/Flags'
+import { FlagDetail } from './FlagDetail'
 import { FlagFormModal } from './FlagFormModal'
 import { ruleEnvironments, servedText } from './environmentScope'
 

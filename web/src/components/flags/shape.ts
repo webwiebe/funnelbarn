@@ -5,7 +5,7 @@
 // Kept out of FlagFormModal.tsx so it can be tested without rendering, and so
 // the modal stays a component file.
 
-import type { FeatureFlag } from '../../lib/api'
+import type { FeatureFlag, TargetingRule } from '../../lib/api'
 
 export interface StringVariantRow {
   name: string
@@ -265,4 +265,65 @@ export function resolveConfigShape(a: {
 // storedConfigDefault is the default variant name a stored config flag carries.
 export function storedConfigDefault(flag?: FeatureFlag): string {
   return flag?.flag_kind === 'config' ? flag.default_variant : ''
+}
+
+// safeParse reads stored JSON and falls back when it does not parse.
+export function safeParse<T>(raw: string, fallback: T): T {
+  try { return JSON.parse(raw) as T } catch { return fallback }
+}
+
+function defaultVariantRows(): StringVariantRow[] {
+  return [
+    { name: 'control', returnValue: 'control', splitPct: 50 },
+    { name: 'treatment', returnValue: 'treatment', splitPct: 50 },
+  ]
+}
+
+// parseFlagFormState converts a stored FeatureFlag back into the form state.
+// Returns the values the modal needs to pre-fill when editing.
+export function parseFlagFormState(flag: FeatureFlag): {
+  defaultBool: 'on' | 'off'
+  rolloutEnabled: boolean
+  rolloutPct: number
+  variants: StringVariantRow[]
+  defaultVariant: string
+  advancedReturnValues: boolean
+  targetingRules: TargetingRule[]
+} {
+  const split = safeParse<Record<string, number>>(flag.split, {})
+  const variantsObj = safeParse<Record<string, unknown>>(flag.variants, {})
+  const rules = safeParse<TargetingRule[]>(flag.targeting_rules || '[]', [])
+
+  if (flag.flag_type === 'boolean') {
+    const defaultBool: 'on' | 'off' = flag.default_variant === 'on' ? 'on' : 'off'
+    const opposite = defaultBool === 'on' ? 'off' : 'on'
+    const oppositePct = split[opposite] ?? 0
+    const rolloutEnabled = oppositePct > 0 && oppositePct < 100
+    return {
+      defaultBool,
+      rolloutEnabled,
+      rolloutPct: rolloutEnabled ? oppositePct : 0,
+      variants: defaultVariantRows(),
+      defaultVariant: 'control',
+      advancedReturnValues: false,
+      targetingRules: rules,
+    }
+  }
+
+  // String flag — rebuild variant rows from variants+split.
+  const rows: StringVariantRow[] = Object.entries(variantsObj).map(([name, value]) => ({
+    name,
+    returnValue: typeof value === 'string' ? value : JSON.stringify(value),
+    splitPct: split[name] ?? 0,
+  }))
+  const advanced = rows.some((r) => r.name !== r.returnValue)
+  return {
+    defaultBool: 'off',
+    rolloutEnabled: false,
+    rolloutPct: 0,
+    variants: rows.length >= 2 ? rows : defaultVariantRows(),
+    defaultVariant: flag.default_variant || (rows[0]?.name ?? 'control'),
+    advancedReturnValues: advanced,
+    targetingRules: rules,
+  }
 }

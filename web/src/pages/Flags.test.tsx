@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { DefaultToggle, alignBooleanSplit, parseFlagFormState } from './Flags'
+import { DefaultToggle, alignBooleanSplit } from '../components/flags/FlagDetailParts'
+import { parseFlagFormState } from '../components/flags/shape'
 import type { FeatureFlag } from '../lib/api'
 
 function makeFlag(overrides: Partial<FeatureFlag> = {}): FeatureFlag {
