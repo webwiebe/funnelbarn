@@ -39,9 +39,9 @@ func (s *Server) handleClientConfig(w http.ResponseWriter, r *http.Request) {
 		LocalAuthAvailable      bool       `json:"local_auth_available"`
 	}
 	resp := response{
-		BugbarnEndpoint:       s.bugbarnEndpoint,
-		BugbarnIngestKey:      s.bugbarnIngestKey,
-		BugbarnProject:        s.bugbarnProject,
+		BugbarnEndpoint:       s.selfReport.Endpoint,
+		BugbarnIngestKey:      s.selfReport.IngestKey,
+		BugbarnProject:        s.selfReport.Project,
 		FunnelbarnEndpoint:    s.publicURL,
 		FunnelbarnAPIKey:      s.dogfoodAPIKey,
 		FunnelbarnProject:     s.dogfoodProject,

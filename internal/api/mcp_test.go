@@ -220,8 +220,7 @@ func TestMCP_IngressHostIsAccepted(t *testing.T) {
 func TestMCP_PerUserRateLimit(t *testing.T) {
 	f := newFakeIdP(t)
 	srv, _ := mcpServer(t, f, func(cfg *ServerConfig) {
-		cfg.MCPRatePerMinute = 0.001
-		cfg.MCPRateBurst = 1
+		cfg.MCPRate = RateLimit{PerMinute: 0.001, Burst: 1}
 	})
 	cs := mcpClient(t, srv, f.mcpAccessToken(t, nil))
 

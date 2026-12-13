@@ -48,9 +48,7 @@ type Server struct {
 	version             string
 	commit              string
 	buildTime           string
-	bugbarnEndpoint     string
-	bugbarnIngestKey    string
-	bugbarnProject      string
+	selfReport          SelfReport
 	dogfoodAPIKey       string
 	dogfoodProject      string
 	dogfoodEnvironment  string
@@ -88,7 +86,8 @@ type Server struct {
 	eventsLimiter *rateLimiter
 	apiLimiter    *rateLimiter
 	setupLimiter  *rateLimiter
-	mcpLimiter    *rateLimiter // per MCP token subject
+	mcpLimiter    *rateLimiter   // per MCP token subject
+	limiters      []*rateLimiter // all of the above, for StartCleanup
 
 	// securityMW is the precomputed security-headers middleware; its CSP
 	// whitelists the IAMBarn origin (if configured) for the hosted components.
@@ -100,23 +99,6 @@ type Server struct {
 
 // NewServer creates the API server and registers all routes.
 func NewServer(cfg ServerConfig) *Server {
-	setupRate := cfg.SetupRatePerMinute
-	if setupRate == 0 {
-		setupRate = 10
-	}
-	setupBurst := cfg.SetupRateBurst
-	if setupBurst == 0 {
-		setupBurst = 5
-	}
-	mcpRate := cfg.MCPRatePerMinute
-	if mcpRate == 0 {
-		mcpRate = mcpRatePerMinute
-	}
-	mcpBurst := cfg.MCPRateBurst
-	if mcpBurst == 0 {
-		mcpBurst = mcpRateBurst
-	}
-
 	s := &Server{
 		mux:                 http.NewServeMux(),
 		db:                  cfg.DB,
@@ -137,19 +119,17 @@ func NewServer(cfg ServerConfig) *Server {
 		sessionManager:      cfg.SessionManager,
 		allowedOrigins:      cfg.AllowedOrigins,
 		publicURL:           cfg.PublicURL,
-		bugbarnEndpoint:     cfg.BugbarnEndpoint,
-		bugbarnIngestKey:    cfg.BugbarnIngestKey,
-		bugbarnProject:      cfg.BugbarnProject,
+		selfReport:          cfg.SelfReport,
 		dogfoodAPIKey:       cfg.DogfoodAPIKey,
 		dogfoodProject:      cfg.DogfoodProject,
 		dogfoodEnvironment:  cfg.DogfoodEnvironment,
 		brandTraceSiteKey:   cfg.BrandTraceSiteKey,
 		trustedProxies:      cfg.TrustedProxies,
-		loginLimiter:        newRateLimiter(cfg.LoginRatePerMinute, cfg.LoginRateBurst),
-		eventsLimiter:       newRateLimiter(cfg.IngestRatePerMinute, cfg.IngestRateBurst),
-		apiLimiter:          newRateLimiter(cfg.APIRatePerMinute, cfg.APIRateBurst),
-		setupLimiter:        newRateLimiter(setupRate, setupBurst),
-		mcpLimiter:          newRateLimiter(mcpRate, mcpBurst),
+		loginLimiter:        newLimiterFrom(cfg.LoginRate, RateLimit{}),
+		eventsLimiter:       newLimiterFrom(cfg.IngestRate, RateLimit{}),
+		apiLimiter:          newLimiterFrom(cfg.APIRate, RateLimit{}),
+		setupLimiter:        newLimiterFrom(cfg.SetupRate, RateLimit{PerMinute: 10, Burst: 5}),
+		mcpLimiter:          newLimiterFrom(cfg.MCPRate, RateLimit{PerMinute: mcpRatePerMinute, Burst: mcpRateBurst}),
 		mcpResourceURL:      cfg.MCPResourceURL,
 		iambarnUsers:        cfg.IAMBarnUsers,
 		postLogoutRedirect:  cfg.PostLogoutRedirectURI,
@@ -174,6 +154,7 @@ func NewServer(cfg ServerConfig) *Server {
 		slow:                defaultSlowEvaluate,
 		spanRelay:           cfg.SpanRelay,
 	}
+	s.limiters = []*rateLimiter{s.loginLimiter, s.eventsLimiter, s.apiLimiter, s.setupLimiter, s.mcpLimiter}
 	if cfg.WriterURL != "" {
 		s.forwarder = newWriteForwarder(cfg.WriterURL, cfg.InternalToken)
 	}
@@ -190,11 +171,9 @@ func NewServer(cfg ServerConfig) *Server {
 // StartCleanup begins periodic rate limiter cleanup goroutines.
 // Call this once with a context that is cancelled on shutdown.
 func (s *Server) StartCleanup(ctx context.Context) {
-	s.loginLimiter.startCleanup(ctx)
-	s.eventsLimiter.startCleanup(ctx)
-	s.apiLimiter.startCleanup(ctx)
-	s.setupLimiter.startCleanup(ctx)
-	s.mcpLimiter.startCleanup(ctx)
+	for _, l := range s.limiters {
+		l.startCleanup(ctx)
+	}
 }
 
 func (s *Server) registerRoutes() {

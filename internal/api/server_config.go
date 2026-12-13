@@ -15,6 +15,37 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/tracing"
 )
 
+// RateLimit is one token-bucket setting: the sustained rate and the burst.
+type RateLimit struct {
+	PerMinute float64
+	Burst     float64
+}
+
+// SelfReport is the endpoint, ingest key and project the dashboard reports its
+// own errors to. It is served to the frontend through client-config.
+type SelfReport struct {
+	Endpoint  string
+	IngestKey string
+	Project   string
+}
+
+// orDefault fills each zero field from def.
+func (r RateLimit) orDefault(def RateLimit) RateLimit {
+	if r.PerMinute == 0 {
+		r.PerMinute = def.PerMinute
+	}
+	if r.Burst == 0 {
+		r.Burst = def.Burst
+	}
+	return r
+}
+
+// newLimiterFrom builds a limiter from r, taking def for any zero field.
+func newLimiterFrom(r, def RateLimit) *rateLimiter {
+	r = r.orDefault(def)
+	return newRateLimiter(r.PerMinute, r.Burst)
+}
+
 // ServerConfig holds all configuration for the API server.
 type ServerConfig struct {
 	Ingest         *ingest.Handler
@@ -37,21 +68,17 @@ type ServerConfig struct {
 	BuildTime      string
 	TrustedProxies []string
 
-	LoginRatePerMinute  float64
-	LoginRateBurst      float64
-	APIRatePerMinute    float64
-	APIRateBurst        float64
-	IngestRatePerMinute float64
-	IngestRateBurst     float64
-	SetupRatePerMinute  float64
-	SetupRateBurst      float64
+	LoginRate  RateLimit
+	APIRate    RateLimit
+	IngestRate RateLimit
+	// SetupRate defaults to 10 per minute with a burst of 5 when a field is zero.
+	SetupRate RateLimit
 
-	MetricsToken     string
-	BugbarnEndpoint  string
-	BugbarnIngestKey string
-	BugbarnProject   string
-	DogfoodAPIKey    string
-	DogfoodProject   string
+	MetricsToken string
+	// SelfReport is where the dashboard's browser SDK sends its own errors.
+	SelfReport     SelfReport
+	DogfoodAPIKey  string
+	DogfoodProject string
 	// DogfoodEnvironment is the deploy environment the dashboard tags its own
 	// analytics events with, so one project and key serve every environment.
 	DogfoodEnvironment string
@@ -129,10 +156,9 @@ type ServerConfig struct {
 	// both set.
 	MCPResourceURL string
 
-	// MCPRatePerMinute / MCPRateBurst bound MCP tool calls per user (token
-	// subject). Zero means 120/min with a burst of 30.
-	MCPRatePerMinute float64
-	MCPRateBurst     float64
+	// MCPRate bounds MCP tool calls per user (token subject). A zero field
+	// means 120/min with a burst of 30.
+	MCPRate RateLimit
 
 	// GitHubWebhookSecret signs GitHub webhook deliveries; empty leaves the
 	// route unregistered (404). GitHubWebhookProject is the slug they are
