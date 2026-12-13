@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/domain"
 	"github.com/wiebe-xyz/funnelbarn/internal/metrics"
@@ -225,7 +227,7 @@ func (s *Server) handleEvaluateFlag(w http.ResponseWriter, r *http.Request) {
 		s.markFlagsEvaluated(r.Context(), projectID)
 	}
 	// SDK callers auto-register unknown flags so they surface in the dashboard.
-	s.evaluateFlagInProject(w, r, projectID, true, timing)
+	s.serveFlagEvaluation(w, r, projectID, timing, s.evaluateAndRegister)
 }
 
 // handlePlaygroundEvaluateFlag is the session-authed dashboard counterpart of
@@ -238,20 +240,40 @@ func (s *Server) handlePlaygroundEvaluateFlag(w http.ResponseWriter, r *http.Req
 		jsonError(w, "project id required", http.StatusBadRequest)
 		return
 	}
-	s.evaluateFlagInProject(w, r, projectID, false, s.startEvalTiming())
+	s.serveFlagEvaluation(w, r, projectID, s.startEvalTiming(), s.evaluateExisting)
 }
 
-func (s *Server) evaluateFlagInProject(w http.ResponseWriter, r *http.Request, projectID string, autoRegister bool, timing evalTiming) {
+// flagEvalRequest is the body both evaluate routes accept.
+type flagEvalRequest struct {
+	FlagKey      string         `json:"flag_key"`
+	DefaultValue any            `json:"default_value"`
+	Context      map[string]any `json:"context"`
+	// Kind declares what this flag is ("experiment" or "config") and is
+	// honoured only when the flag is auto-registered on this call. An
+	// existing flag keeps whatever the dashboard says.
+	Kind string `json:"kind"`
+}
+
+// flagResolver turns one evaluate request into a result. The two routes differ
+// only here: the SDK route registers unknown flags, the playground does not.
+type flagResolver func(ctx context.Context, projectID string, req flagEvalRequest) (service.FlagEvalResult, error)
+
+// evaluateAndRegister is the SDK route's resolver: an unknown flag is created
+// (up to the project's cap) so it shows up in the dashboard.
+func (s *Server) evaluateAndRegister(ctx context.Context, projectID string, req flagEvalRequest) (service.FlagEvalResult, error) {
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("flag.auto_register", true))
+	return s.flags.EvaluateOrRegisterFlag(ctx, projectID, req.FlagKey, req.Context, req.DefaultValue, s.flagAutoRegisterMax, req.Kind)
+}
+
+// evaluateExisting is the playground's resolver: an unknown flag stays unknown.
+func (s *Server) evaluateExisting(ctx context.Context, projectID string, req flagEvalRequest) (service.FlagEvalResult, error) {
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("flag.auto_register", false))
+	return s.flags.EvaluateFlag(ctx, projectID, req.FlagKey, req.Context)
+}
+
+func (s *Server) serveFlagEvaluation(w http.ResponseWriter, r *http.Request, projectID string, timing evalTiming, resolve flagResolver) {
 	readStart := time.Now()
-	var body struct {
-		FlagKey      string         `json:"flag_key"`
-		DefaultValue any            `json:"default_value"`
-		Context      map[string]any `json:"context"`
-		// Kind declares what this flag is ("experiment" or "config") and is
-		// honoured only when the flag is auto-registered on this call. An
-		// existing flag keeps whatever the dashboard says.
-		Kind string `json:"kind"`
-	}
+	var body flagEvalRequest
 	if err := readJSON(r, &body); err != nil {
 		jsonError(w, "invalid json", http.StatusBadRequest)
 		return
@@ -268,25 +290,13 @@ func (s *Server) evaluateFlagInProject(w http.ResponseWriter, r *http.Request, p
 	ctx, span := tracing.StartSpan(r.Context(), "flags.assignment",
 		attribute.String("project.id", projectID),
 		attribute.String("flag.key", body.FlagKey),
-		attribute.Bool("flag.auto_register", autoRegister),
 	)
 	defer span.End()
 
-	evalStart := time.Now()
 	ctx, submitWait := service.WithSubmitWait(ctx)
-	defer func() {
-		timing.eval = time.Since(evalStart)
-		metrics.FlagEvaluationDuration.Observe(timing.eval.Seconds())
-		s.reportEvaluate(ctx, span, projectID, body.FlagKey, timing.phases(), submitWait.Total(), s.currentReadPoolWait()-timing.poolWait)
-	}()
+	defer s.finishEvaluate(ctx, span, projectID, body.FlagKey, timing, time.Now(), submitWait)
 
-	var result service.FlagEvalResult
-	var err error
-	if autoRegister {
-		result, err = s.flags.EvaluateOrRegisterFlag(ctx, projectID, body.FlagKey, body.Context, body.DefaultValue, s.flagAutoRegisterMax, body.Kind)
-	} else {
-		result, err = s.flags.EvaluateFlag(ctx, projectID, body.FlagKey, body.Context)
-	}
+	result, err := resolve(ctx, projectID, body)
 	if err != nil {
 		code := service.EvalErrorCodeOf(err)
 		errorCode := string(code)
