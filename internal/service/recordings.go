@@ -401,9 +401,15 @@ func (svc *RecordingService) FlagEvaluationsForSession(ctx context.Context, proj
 	return svc.store.FlagEvaluationsForSession(ctx, projectID, sessionID)
 }
 
+// sessionListLimit caps the session IDs a recording filter returns. The port
+// methods take a limit; this service fixes it so every caller gets the same cap.
+const sessionListLimit = 100
+
 // SessionsAtStep returns session IDs that dropped off at the given funnel step.
 // A non-empty environment limits them to that environment, like funnel analysis.
-func (svc *RecordingService) SessionsAtStep(ctx context.Context, funnelID, projectID string, stepOrder int, from, to time.Time, environment string) ([]string, error) {
+// It takes the project first, like every service method, and resolves the
+// funnel itself: the port takes the funnel and a limit instead.
+func (svc *RecordingService) SessionsAtStep(ctx context.Context, projectID, funnelID string, stepOrder int, from, to time.Time, environment string) ([]string, error) {
 	f, err := svc.funnels.FunnelByID(ctx, funnelID)
 	if err != nil {
 		return nil, err
@@ -411,12 +417,13 @@ func (svc *RecordingService) SessionsAtStep(ctx context.Context, funnelID, proje
 	if f.ProjectID != projectID {
 		return nil, fmt.Errorf("recordings: funnel not found")
 	}
-	return svc.funnels.SessionsAtStep(ctx, f, stepOrder, from, to, 100, domain.EnvironmentRule(environment)...)
+	return svc.funnels.SessionsAtStep(ctx, f, stepOrder, from, to, sessionListLimit, domain.EnvironmentRule(environment)...)
 }
 
-// SessionsForPage returns session IDs that visited the given page URL.
+// SessionsForPage returns session IDs that visited the given page URL, at most
+// sessionListLimit of them.
 func (svc *RecordingService) SessionsForPage(ctx context.Context, projectID, page string, from, to time.Time) ([]string, error) {
-	return svc.events.SessionsForPage(ctx, projectID, page, from, to, 100)
+	return svc.events.SessionsForPage(ctx, projectID, page, from, to, sessionListLimit)
 }
 
 func chunkKey(projectSlug, recordingID string, index int) string {
