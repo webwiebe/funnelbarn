@@ -50,11 +50,48 @@ func (s *ReadStore) ListEvents(ctx context.Context, projectID string, limit, off
 	return s.ListEventsFiltered(ctx, projectID, domain.EventListFilter{}, limit, offset)
 }
 
+// eventWindow is the filter every event read shares: one project, a time range
+// and an optional environment (empty keeps every environment). limit applies to
+// the top-N reads and falls back to 10 when it is not positive.
+type eventWindow struct {
+	project  string
+	env      string
+	from, to time.Time
+	limit    int
+}
+
+// envPredicate is the optional environment filter and its two arguments.
+func envPredicate(env string) (string, []any) {
+	return "(? = '' OR environment = ?)", []any{env, env}
+}
+
+// where returns the WHERE condition for the window and its arguments, in the
+// order the placeholders appear.
+func (w eventWindow) where() (string, []any) {
+	envSQL, envArgs := envPredicate(w.env)
+	return "project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND " + envSQL,
+		append([]any{w.project, w.from, w.to}, envArgs...)
+}
+
+// topN is the row limit of a top-N read.
+func (w eventWindow) topN() int {
+	if w.limit <= 0 {
+		return 10
+	}
+	return w.limit
+}
+
 // CountEvents returns the total event count for a project in a time range.
 func (s *ReadStore) CountEvents(ctx context.Context, projectID string, from, to time.Time, env string) (int64, error) {
-	const q = `SELECT COUNT(*) FROM events WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)`
+	return countWindow(ctx, s.rdb, eventWindow{project: projectID, from: from, to: to, env: env}, "COUNT(*)")
+}
+
+// countWindow runs SELECT <expr> FROM events over the window and scans one
+// integer. expr is an internal constant, never user input.
+func countWindow(ctx context.Context, db *sql.DB, w eventWindow, expr string) (int64, error) {
+	cond, args := w.where()
 	var n int64
-	err := s.rdb.QueryRowContext(ctx, q, projectID, from, to, env, env).Scan(&n)
+	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT %s FROM events WHERE %s", expr, cond), args...).Scan(&n)
 	return n, err
 }
 
@@ -80,17 +117,16 @@ func queryList[T any](ctx context.Context, db *sql.DB, q string, args []any, sca
 
 // TopPages returns the most visited pages for a project in a time range.
 func (s *ReadStore) TopPages(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.PageStat, error) {
-	if limit <= 0 {
-		limit = 10
-	}
-	const q = `
+	w := eventWindow{project: projectID, from: from, to: to, env: env, limit: limit}
+	cond, args := w.where()
+	q := `
 		SELECT COALESCE(url, '(unknown)'), COUNT(*) as views
 		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
+		WHERE ` + cond + `
 		GROUP BY url
 		ORDER BY views DESC
 		LIMIT ?`
-	return queryList(ctx, s.rdb, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (ps domain.PageStat, err error) {
+	return queryList(ctx, s.rdb, q, append(args, w.topN()), func(rows *sql.Rows) (ps domain.PageStat, err error) {
 		err = rows.Scan(&ps.URL, &ps.Views)
 		return
 	})
@@ -98,17 +134,16 @@ func (s *ReadStore) TopPages(ctx context.Context, projectID string, from, to tim
 
 // TopReferrers returns the most common referrer domains.
 func (s *ReadStore) TopReferrers(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.ReferrerStat, error) {
-	if limit <= 0 {
-		limit = 10
-	}
-	const q = `
+	w := eventWindow{project: projectID, from: from, to: to, env: env, limit: limit}
+	cond, args := w.where()
+	q := `
 		SELECT COALESCE(referrer_domain, '(direct)'), COUNT(*) as visits
 		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
+		WHERE ` + cond + `
 		GROUP BY referrer_domain
 		ORDER BY visits DESC
 		LIMIT ?`
-	return queryList(ctx, s.rdb, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (rs domain.ReferrerStat, err error) {
+	return queryList(ctx, s.rdb, q, append(args, w.topN()), func(rows *sql.Rows) (rs domain.ReferrerStat, err error) {
 		err = rows.Scan(&rs.Domain, &rs.Visits)
 		return
 	})
@@ -116,18 +151,16 @@ func (s *ReadStore) TopReferrers(ctx context.Context, projectID string, from, to
 
 // topUTMColumn executes the common UTM breakdown query for the given column.
 // column is an internal constant (utm_source, utm_medium, utm_campaign) — never user input.
-func topUTMColumn(ctx context.Context, db *sql.DB, projectID, column, env string, from, to time.Time, limit int) ([]domain.UTMStat, error) {
-	if limit <= 0 {
-		limit = 10
-	}
+func topUTMColumn(ctx context.Context, db *sql.DB, w eventWindow, column string) ([]domain.UTMStat, error) {
+	cond, args := w.where()
 	q := fmt.Sprintf(`
 		SELECT COALESCE(%s, '(none)'), COUNT(*) as count
 		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND %s != '' AND (? = '' OR environment = ?)
+		WHERE %s AND %s != ''
 		GROUP BY %s
 		ORDER BY count DESC
-		LIMIT ?`, column, column, column)
-	return queryList(ctx, db, q, []any{projectID, from, to, env, env, limit}, func(rows *sql.Rows) (us domain.UTMStat, err error) {
+		LIMIT ?`, column, cond, column, column)
+	return queryList(ctx, db, q, append(args, w.topN()), func(rows *sql.Rows) (us domain.UTMStat, err error) {
 		err = rows.Scan(&us.Value, &us.Count)
 		return
 	})
@@ -135,18 +168,12 @@ func topUTMColumn(ctx context.Context, db *sql.DB, projectID, column, env string
 
 // TopUTMSources returns the most common UTM sources.
 func (s *ReadStore) TopUTMSources(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.UTMStat, error) {
-	return topUTMColumn(ctx, s.rdb, projectID, "utm_source", env, from, to, limit)
+	return topUTMColumn(ctx, s.rdb, eventWindow{project: projectID, from: from, to: to, env: env, limit: limit}, "utm_source")
 }
 
 // UniqueSessionCount returns distinct session IDs in a time range.
 func (s *ReadStore) UniqueSessionCount(ctx context.Context, projectID string, from, to time.Time, env string) (int64, error) {
-	const q = `
-		SELECT COUNT(DISTINCT session_id)
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)`
-	var n int64
-	err := s.rdb.QueryRowContext(ctx, q, projectID, from, to, env, env).Scan(&n)
-	return n, err
+	return countWindow(ctx, s.rdb, eventWindow{project: projectID, from: from, to: to, env: env}, "COUNT(DISTINCT session_id)")
 }
 
 // CountNewEvents returns new event count since a given time.
@@ -180,122 +207,79 @@ func (s *ReadStore) GetEventByIngestID(ctx context.Context, ingestID string) (*d
 
 // DailyEventCounts returns daily event counts for a project over a time range.
 func (s *ReadStore) DailyEventCounts(ctx context.Context, projectID string, from, to time.Time, env string) ([]domain.TimeSeriesPoint, error) {
-	const q = `
-		SELECT substr(occurred_at, 1, 10) as day, COUNT(*) as count
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
-		GROUP BY day
-		ORDER BY day`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var series []domain.TimeSeriesPoint
-	for rows.Next() {
-		var p domain.TimeSeriesPoint
-		if err := rows.Scan(&p.Time, &p.Count); err != nil {
-			return nil, err
-		}
-		series = append(series, p)
-	}
-	return series, rows.Err()
+	return s.timeSeries(ctx, eventWindow{project: projectID, from: from, to: to, env: env},
+		"substr(occurred_at, 1, 10)", "day", "COUNT(*)")
 }
 
 // HourlyEventCounts returns hourly event counts for a project over a time range.
 func (s *ReadStore) HourlyEventCounts(ctx context.Context, projectID string, from, to time.Time, env string) ([]domain.TimeSeriesPoint, error) {
-	const q = `
-		SELECT substr(occurred_at, 1, 13) || ':00:00' as hour, COUNT(*) as count
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
-		GROUP BY hour
-		ORDER BY hour`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	return s.timeSeries(ctx, eventWindow{project: projectID, from: from, to: to, env: env},
+		"substr(occurred_at, 1, 13) || ':00:00'", "hour", "COUNT(*)")
+}
 
-	var series []domain.TimeSeriesPoint
-	for rows.Next() {
-		var p domain.TimeSeriesPoint
-		if err := rows.Scan(&p.Time, &p.Count); err != nil {
-			return nil, err
-		}
-		series = append(series, p)
-	}
-	return series, rows.Err()
+// DailyUniqueSessions returns daily unique session counts.
+func (s *ReadStore) DailyUniqueSessions(ctx context.Context, projectID string, from, to time.Time, env string) ([]domain.TimeSeriesPoint, error) {
+	return s.timeSeries(ctx, eventWindow{project: projectID, from: from, to: to, env: env},
+		"substr(occurred_at, 1, 10)", "day", "COUNT(DISTINCT session_id)")
+}
+
+// timeSeries groups the window by a bucket expression. bucketExpr and measure
+// are internal constants, never user input.
+func (s *ReadStore) timeSeries(ctx context.Context, w eventWindow, bucketExpr, alias, measure string) ([]domain.TimeSeriesPoint, error) {
+	cond, args := w.where()
+	q := fmt.Sprintf(`
+		SELECT %s as %s, %s as count
+		FROM events
+		WHERE %s
+		GROUP BY %s
+		ORDER BY %s`, bucketExpr, alias, measure, cond, alias, alias)
+	return queryList(ctx, s.rdb, q, args, func(rows *sql.Rows) (p domain.TimeSeriesPoint, err error) {
+		err = rows.Scan(&p.Time, &p.Count)
+		return
+	})
 }
 
 // BounceRate computes the fraction of sessions with only 1 event.
 func (s *ReadStore) BounceRate(ctx context.Context, projectID string, from, to time.Time, env string) (float64, error) {
-	const q = `
+	cond, args := eventWindow{project: projectID, from: from, to: to, env: env}.where()
+	q := `
 		WITH session_counts AS (
 			SELECT session_id, COUNT(*) as cnt
 			FROM events
-			WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
+			WHERE ` + cond + `
 			GROUP BY session_id
 		)
 		SELECT
 			CAST(SUM(CASE WHEN cnt = 1 THEN 1 ELSE 0 END) AS REAL) /
 			CAST(COUNT(*) AS REAL)
 		FROM session_counts`
-	var rate sql.NullFloat64
-	err := s.rdb.QueryRowContext(ctx, q, projectID, from, to, env, env).Scan(&rate)
-	if err != nil {
-		return 0, err
-	}
-	if !rate.Valid {
-		return 0, nil
-	}
-	return rate.Float64, nil
+	return queryNullFloat(ctx, s.rdb, q, args)
 }
 
 // AvgEventsPerSession computes average events per session.
 func (s *ReadStore) AvgEventsPerSession(ctx context.Context, projectID string, from, to time.Time, env string) (float64, error) {
-	const q = `
+	cond, args := eventWindow{project: projectID, from: from, to: to, env: env}.where()
+	q := `
 		WITH session_counts AS (
 			SELECT session_id, COUNT(*) as cnt
 			FROM events
-			WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
+			WHERE ` + cond + `
 			GROUP BY session_id
 		)
 		SELECT AVG(cnt) FROM session_counts`
-	var avg sql.NullFloat64
-	err := s.rdb.QueryRowContext(ctx, q, projectID, from, to, env, env).Scan(&avg)
-	if err != nil {
-		return 0, err
-	}
-	if !avg.Valid {
-		return 0, nil
-	}
-	return avg.Float64, nil
+	return queryNullFloat(ctx, s.rdb, q, args)
 }
 
-// DailyUniqueSessions returns daily unique session counts.
-func (s *ReadStore) DailyUniqueSessions(ctx context.Context, projectID string, from, to time.Time, env string) ([]domain.TimeSeriesPoint, error) {
-	const q = `
-		SELECT substr(occurred_at, 1, 10) as day, COUNT(DISTINCT session_id) as count
-		FROM events
-		WHERE project_id = ? AND occurred_at >= ? AND occurred_at <= ? AND (? = '' OR environment = ?)
-		GROUP BY day
-		ORDER BY day`
-	rows, err := s.rdb.QueryContext(ctx, q, projectID, from, to, env, env)
-	if err != nil {
-		return nil, err
+// queryNullFloat scans one nullable float; NULL (no rows to aggregate) is 0.
+func queryNullFloat(ctx context.Context, db *sql.DB, q string, args []any) (float64, error) {
+	var v sql.NullFloat64
+	if err := db.QueryRowContext(ctx, q, args...).Scan(&v); err != nil {
+		return 0, err
 	}
-	defer rows.Close()
-
-	var series []domain.TimeSeriesPoint
-	for rows.Next() {
-		var p domain.TimeSeriesPoint
-		if err := rows.Scan(&p.Time, &p.Count); err != nil {
-			return nil, err
-		}
-		series = append(series, p)
+	if !v.Valid {
+		return 0, nil
 	}
-	return series, rows.Err()
+	return v.Float64, nil
 }
 
 func scanEvents(rows *sql.Rows) ([]domain.Event, error) {

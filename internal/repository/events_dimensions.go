@@ -150,12 +150,12 @@ func (s *ReadStore) TopOSSystems(ctx context.Context, projectID string, from, to
 
 // TopUTMCampaigns returns breakdown by UTM campaign.
 func (s *ReadStore) TopUTMCampaigns(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.UTMStat, error) {
-	return topUTMColumn(ctx, s.rdb, projectID, "utm_campaign", env, from, to, limit)
+	return topUTMColumn(ctx, s.rdb, eventWindow{project: projectID, from: from, to: to, env: env, limit: limit}, "utm_campaign")
 }
 
 // TopUTMMediums returns breakdown by UTM medium.
 func (s *ReadStore) TopUTMMediums(ctx context.Context, projectID string, from, to time.Time, limit int, env string) ([]domain.UTMStat, error) {
-	return topUTMColumn(ctx, s.rdb, projectID, "utm_medium", env, from, to, limit)
+	return topUTMColumn(ctx, s.rdb, eventWindow{project: projectID, from: from, to: to, env: env, limit: limit}, "utm_medium")
 }
 
 // TopOS is an alias for TopOSSystems kept for backward compatibility in tests.
