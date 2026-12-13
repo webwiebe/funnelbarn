@@ -116,30 +116,10 @@ func NormalizeFlagKind(kind string) (string, error) {
 // go through EnsureAutoFlag (via EvaluateOrRegisterFlag) instead and never
 // reach here, so they keep working unchanged.
 func (svc *FlagService) CreateFlag(ctx context.Context, f domain.FeatureFlag) (domain.FeatureFlag, error) {
-	if f.FlagKey == "" {
-		return domain.FeatureFlag{}, &domain.ValidationError{Field: "flag_key", Message: "is required"}
-	}
-	if f.Name == "" {
-		return domain.FeatureFlag{}, &domain.ValidationError{Field: "name", Message: "is required"}
-	}
-	if f.FlagType == "" {
-		f.FlagType = "boolean"
-	}
-	if f.TargetingRules == "" {
-		f.TargetingRules = "[]"
-	}
-	if err := validateFlagRules(f.TargetingRules, f.Variants); err != nil {
-		return domain.FeatureFlag{}, &domain.ValidationError{Message: err.Error()}
-	}
-	kind, err := NormalizeFlagKind(f.Kind)
+	f, err := svc.prepareFlag(ctx, f, true)
 	if err != nil {
-		return domain.FeatureFlag{}, &domain.ValidationError{Field: "flag_kind", Message: err.Error()}
+		return domain.FeatureFlag{}, err
 	}
-	f.Kind = kind
-	if f.Status == "" {
-		f.Status = "active"
-	}
-	f.Origin = "manual"
 	return svc.store.CreateFlag(ctx, f)
 }
 
@@ -175,20 +155,10 @@ func (svc *FlagService) ListFlags(ctx context.Context, projectID string) ([]doma
 // handleUpdateFlag), because only the caller knows which fields the request
 // actually included.
 func (svc *FlagService) UpdateFlag(ctx context.Context, f domain.FeatureFlag) (domain.FeatureFlag, error) {
-	if f.Name == "" {
-		return domain.FeatureFlag{}, &domain.ValidationError{Field: "name", Message: "is required"}
-	}
-	if f.TargetingRules == "" {
-		f.TargetingRules = "[]"
-	}
-	if err := svc.validateUpdatedRules(ctx, f); err != nil {
-		return domain.FeatureFlag{}, &domain.ValidationError{Message: err.Error()}
-	}
-	kind, err := NormalizeFlagKind(f.Kind)
+	f, err := svc.prepareFlag(ctx, f, false)
 	if err != nil {
-		return domain.FeatureFlag{}, &domain.ValidationError{Field: "flag_kind", Message: err.Error()}
+		return domain.FeatureFlag{}, err
 	}
-	f.Kind = kind
 	return svc.store.UpdateFlag(ctx, f)
 }
 
