@@ -151,9 +151,8 @@ func (svc *FlagService) ListFlags(ctx context.Context, projectID string) ([]doma
 
 // UpdateFlag validates and saves an update to an existing flag: targeting
 // rules must be well-formed and the kind is normalized (see
-// NormalizeFlagKind). The caller merges a partial update (see internal/api's
-// handleUpdateFlag), because only the caller knows which fields the request
-// actually included.
+// NormalizeFlagKind). A partial update is merged first, by PatchFlag, because
+// only the request knows which fields it actually included.
 func (svc *FlagService) UpdateFlag(ctx context.Context, f domain.FeatureFlag) (domain.FeatureFlag, error) {
 	f, err := svc.prepareFlag(ctx, f, false)
 	if err != nil {
