@@ -15,7 +15,7 @@ export function useTopFunnelRate(projectId: string | undefined, environment: str
       .then(async (d) => {
         const funnels = d.funnels || []
         if (funnels.length === 0) return
-        const analysis = await api.getFunnelAnalysis(projectId, funnels[0].id, undefined, undefined, environment)
+        const analysis = await api.getFunnelAnalysis(projectId, funnels[0].id, { environment })
         if (cancelled) return
         const steps = analysis.results || []
         if (steps.length < 2) return

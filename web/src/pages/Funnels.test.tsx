@@ -246,7 +246,7 @@ describe('Funnels', () => {
     fireEvent.click(screen.getByText('Signup flow'))
 
     await waitFor(() =>
-      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', 'all', undefined, ''),
+      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', { segment: 'all', segmentId: undefined, environment: '' }),
     )
     // The step event names from the analysis results render in the detail panel.
     await waitFor(() => expect(screen.getByText('signup_completed')).toBeInTheDocument())
@@ -275,7 +275,7 @@ describe('Funnels', () => {
     fireEvent.click(mobilePill)
 
     await waitFor(() =>
-      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', 'mobile', undefined, ''),
+      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', { segment: 'mobile', segmentId: undefined, environment: '' }),
     )
   })
 
@@ -392,7 +392,7 @@ describe('Funnels', () => {
     fireEvent.click(detailPill)
 
     await waitFor(() =>
-      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', undefined, 's1', ''),
+      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', { segment: undefined, segmentId: 's1', environment: '' }),
     )
   })
 
@@ -401,7 +401,7 @@ describe('Funnels', () => {
     await waitFor(() => expect(screen.getByText('Signup flow')).toBeInTheDocument())
     fireEvent.click(screen.getByText('Checkout'))
     await waitFor(() =>
-      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f2', 'all', undefined, ''),
+      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f2', { segment: 'all', segmentId: undefined, environment: '' }),
     )
   })
 
@@ -428,7 +428,7 @@ describe('Funnels', () => {
       renderFunnels('p1', link)
       const row = await screen.findByRole('row', { current: true })
       expect(row).toHaveTextContent('wordpress')
-      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', 'all', undefined, '')
+      expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', { segment: 'all', segmentId: undefined, environment: '' })
       expect(mockGetFunnelBreakdown).toHaveBeenCalledWith('p1', 'f1', 'signup_surface', expect.anything())
       expect(screen.getByTestId('search')).toHaveTextContent(link)
     })
@@ -439,7 +439,7 @@ describe('Funnels', () => {
       expect(screen.getByText(/select a funnel to view analysis/i)).toBeInTheDocument()
       expect(mockApi.getFunnelAnalysis).not.toHaveBeenCalled()
       fireEvent.click(screen.getByText('Checkout'))
-      await waitFor(() => expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f2', 'all', undefined, ''))
+      await waitFor(() => expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f2', { segment: 'all', segmentId: undefined, environment: '' }))
     })
 
     it('writes the selected funnel to the URL and drops the previous breakdown', async () => {

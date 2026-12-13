@@ -72,7 +72,11 @@ export default function Funnels() {
     setAnalysis(null)
     setAnalysisError(null)
     setAnalysisLoading(true)
-    api.getFunnelAnalysis(projectId, selected.id, activeSegmentId ? undefined : activeSegment, activeSegmentId, selectedEnvironment)
+    api.getFunnelAnalysis(projectId, selected.id, {
+      segment: activeSegmentId ? undefined : activeSegment,
+      segmentId: activeSegmentId,
+      environment: selectedEnvironment,
+    })
       .then((a) => {
         if (cancelled) return
         setAnalysis(a)

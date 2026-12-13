@@ -76,13 +76,13 @@ export const api = {
   listFunnels: (projectId: string) =>
     request<{ funnels: Funnel[] }>(`/api/v1/projects/${projectId}/funnels`),
 
-  createFunnel: (projectId: string, name: string, steps: FunnelStepInput[], scope?: FunnelScope, conversionWindowSeconds?: number) =>
+  createFunnel: (projectId: string, { name, steps, scope, conversionWindowSeconds }: { name: string; steps: FunnelStepInput[]; scope?: FunnelScope; conversionWindowSeconds?: number }) =>
     request<Funnel>(`/api/v1/projects/${projectId}/funnels`, {
       method: 'POST',
       body: JSON.stringify({ name, steps, scope: scope ?? 'session', conversion_window_seconds: conversionWindowSeconds }),
     }),
 
-  getFunnelAnalysis: (projectId: string, funnelId: string, segment?: string, segmentId?: string, environment?: string) =>
+  getFunnelAnalysis: (projectId: string, funnelId: string, { segment, segmentId, environment }: { segment?: string; segmentId?: string; environment?: string } = {}) =>
     request<FunnelAnalysis>(withQuery(`/api/v1/projects/${projectId}/funnels/${funnelId}/analysis`, {
       segment: segment === 'all' ? undefined : segment,
       segment_id: segmentId,
