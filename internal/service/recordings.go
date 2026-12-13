@@ -398,7 +398,7 @@ func (svc *RecordingService) GetRecordingSessionID(ctx context.Context, projectI
 
 // FlagEvaluationsForSession returns flag evaluations for the session linked to a recording.
 func (svc *RecordingService) FlagEvaluationsForSession(ctx context.Context, projectID, sessionID string) ([]domain.FlagEvaluationEntry, error) {
-	return svc.store.FlagEvaluationsForSession(ctx, sessionID, projectID)
+	return svc.store.FlagEvaluationsForSession(ctx, projectID, sessionID)
 }
 
 // SessionsAtStep returns session IDs that dropped off at the given funnel step.

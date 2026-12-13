@@ -212,14 +212,14 @@ func (s *Store) DeleteRecording(ctx context.Context, id string) error {
 
 // FlagEvaluationsForSession returns all flag evaluations that occurred
 // during the session associated with a recording.
-func (s *ReadStore) FlagEvaluationsForSession(ctx context.Context, sessionID, projectID string) ([]domain.FlagEvaluationEntry, error) {
+func (s *ReadStore) FlagEvaluationsForSession(ctx context.Context, projectID, sessionID string) ([]domain.FlagEvaluationEntry, error) {
 	const q = `
 		SELECT f.name, fe.variant, fe.created_at
 		FROM flag_evaluations fe
 		JOIN feature_flags f ON f.id = fe.flag_id
-		WHERE fe.session_id = ? AND fe.project_id = ?
+		WHERE fe.project_id = ? AND fe.session_id = ?
 		ORDER BY fe.created_at ASC`
-	rows, err := s.rdb.QueryContext(ctx, q, sessionID, projectID)
+	rows, err := s.rdb.QueryContext(ctx, q, projectID, sessionID)
 	if err != nil {
 		return nil, err
 	}
