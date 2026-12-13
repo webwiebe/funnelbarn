@@ -445,7 +445,7 @@ func (s *Server) handleFunnelStepSessions(w http.ResponseWriter, r *http.Request
 	)
 	defer span.End()
 
-	sessionIDs, err := s.recordings.SessionsAtStep(ctx, funnelID, projectID, step, from, to, env)
+	sessionIDs, err := s.recordings.SessionsAtStep(ctx, projectID, funnelID, step, from, to, env)
 	if err != nil {
 		failRecording(w, span, err, "handleFunnelStepSessions")
 		return
