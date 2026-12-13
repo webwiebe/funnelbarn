@@ -326,3 +326,49 @@ describe('reads that filter by environment', () => {
     expect(vi.mocked(globalThis.fetch).mock.calls[1][0]).toBe(`${path}?environment=staging`)
   })
 })
+
+describe('query strings of the read endpoints', () => {
+  async function urlOf(call: () => Promise<unknown>): Promise<string> {
+    mockFetch(200, {})
+    await call()
+    return (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0] as string
+  }
+
+  it('sends the dashboard range and only a non-empty environment', async () => {
+    expect(await urlOf(() => api.getDashboard('p1'))).toBe('/api/v1/projects/p1/dashboard?range=7d')
+    expect(await urlOf(() => api.getDashboard('p1', '30d', 'staging'))).toBe('/api/v1/projects/p1/dashboard?range=30d&environment=staging')
+  })
+
+  it('leaves the segment out of a funnel analysis when it is all', async () => {
+    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', 'all'))).toBe('/api/v1/projects/p1/funnels/f1/analysis')
+    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', 'mobile', 's9', 'prod'))).toBe(
+      '/api/v1/projects/p1/funnels/f1/analysis?segment=mobile&segment_id=s9&environment=prod',
+    )
+  })
+
+  it('always sends the overview events limit', async () => {
+    expect(await urlOf(() => api.getOverviewEvents())).toBe('/api/v1/overview/events?limit=50')
+    expect(await urlOf(() => api.getOverviewEvents({ projectId: 'p1', cursorId: 'c' }))).toBe(
+      '/api/v1/overview/events?project_id=p1&cursor_id=c&limit=50',
+    )
+  })
+
+  it('joins canonical funnel project ids and skips an empty list', async () => {
+    expect(await urlOf(() => api.analyzeCanonicalFunnel('c1', { projectIds: [] }))).toBe('/api/v1/overview/funnels/c1/analysis')
+    expect(await urlOf(() => api.analyzeCanonicalFunnel('c1', { segment: 'all', projectIds: ['a', 'b'] }))).toBe(
+      '/api/v1/overview/funnels/c1/analysis?project_ids=a%2Cb',
+    )
+  })
+
+  it('sends recording filters that are set', async () => {
+    expect(await urlOf(() => api.listRecordings('p1', { limit: 20, session_ids: ['s1', 's2'], human_only: true }))).toBe(
+      '/api/v1/projects/p1/recordings?limit=20&session_ids=s1%2Cs2&human_only=true',
+    )
+  })
+
+  it('sends the page flow params that are set', async () => {
+    expect(await urlOf(() => api.getPageFlows('p1', { page: '/pricing', depth: 3 }))).toBe(
+      '/api/v1/projects/p1/flows?page=%2Fpricing&depth=3',
+    )
+  })
+})

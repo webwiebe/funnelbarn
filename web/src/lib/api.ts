@@ -1,5 +1,6 @@
 // Typed API client with 401 interceptor and BugBarn 5xx reporting
 import { ApiError } from './api-error'
+import { withQuery } from './query'
 import { buildHeaders, failFor, fetchWithRetry } from './request-core'
 import type { LogoutResponse } from './auth-types'
 import type { Funnel, FunnelAnalysis, FunnelScope, FunnelSegments, FunnelStepInput } from './funnel-types'
@@ -33,12 +34,6 @@ export interface LoginRequest {
   password: string
 }
 
-// environmentQuery is the query string of a read that filters by environment;
-// an empty environment keeps every environment.
-function environmentQuery(environment?: string): string {
-  return environment ? `?environment=${encodeURIComponent(environment)}` : ''
-}
-
 export const api = {
   getClientConfig: () =>
     request<ClientConfig>('/api/v1/client-config'),
@@ -66,11 +61,8 @@ export const api = {
     }),
 
   // Dashboard
-  getDashboard: (projectId: string, range = '7d', env = '') => {
-    const qs = new URLSearchParams({ range })
-    if (env) qs.set('environment', env)
-    return request<DashboardData>(`/api/v1/projects/${projectId}/dashboard?${qs}`)
-  },
+  getDashboard: (projectId: string, range = '7d', env = '') =>
+    request<DashboardData>(withQuery(`/api/v1/projects/${projectId}/dashboard`, { range, environment: env })),
 
   // Environments
   getEnvironments: (projectId: string) =>
@@ -90,16 +82,14 @@ export const api = {
       body: JSON.stringify({ name, steps, scope: scope ?? 'session', conversion_window_seconds: conversionWindowSeconds }),
     }),
 
-  getFunnelAnalysis: (projectId: string, funnelId: string, segment?: string, segmentId?: string, environment?: string) => {
-    const params = new URLSearchParams()
-    if (segment && segment !== 'all') params.set('segment', segment)
-    if (segmentId) params.set('segment_id', segmentId)
-    if (environment) params.set('environment', environment)
-    const qs = params.toString()
-    return request<FunnelAnalysis>(`/api/v1/projects/${projectId}/funnels/${funnelId}/analysis${qs ? `?${qs}` : ''}`)
-  },
+  getFunnelAnalysis: (projectId: string, funnelId: string, segment?: string, segmentId?: string, environment?: string) =>
+    request<FunnelAnalysis>(withQuery(`/api/v1/projects/${projectId}/funnels/${funnelId}/analysis`, {
+      segment: segment === 'all' ? undefined : segment,
+      segment_id: segmentId,
+      environment,
+    })),
   getFunnelSegments: (projectId: string, funnelId: string, environment?: string) =>
-    request<FunnelSegments>(`/api/v1/projects/${projectId}/funnels/${funnelId}/segments${environmentQuery(environment)}`),
+    request<FunnelSegments>(withQuery(`/api/v1/projects/${projectId}/funnels/${funnelId}/segments`, { environment })),
 
   updateFunnel: (projectId: string, funnelId: string, data: { name: string; description?: string; scope?: FunnelScope; conversion_window_seconds?: number; steps: FunnelStepInput[] }) =>
     request<Funnel>(`/api/v1/projects/${projectId}/funnels/${funnelId}`, {
@@ -111,23 +101,18 @@ export const api = {
     request<void>(`/api/v1/projects/${projectId}/funnels/${funnelId}`, { method: 'DELETE' }),
 
   // ---- Cross-project overview ----
-  getOverview: (range = '7d', env = '', dimension = '') => {
-    const qs = new URLSearchParams({ range })
-    if (env) qs.set('environment', env)
-    if (dimension) qs.set('dimension', dimension)
-    return request<OverviewData>(`/api/v1/overview?${qs}`)
-  },
+  getOverview: (range = '7d', env = '', dimension = '') =>
+    request<OverviewData>(withQuery('/api/v1/overview', { range, environment: env, dimension })),
 
-  getOverviewEvents: (params: { projectId?: string; name?: string; environment?: string; cursorTime?: string; cursorId?: string; limit?: number } = {}) => {
-    const qs = new URLSearchParams()
-    if (params.projectId) qs.set('project_id', params.projectId)
-    if (params.name) qs.set('name', params.name)
-    if (params.environment) qs.set('environment', params.environment)
-    if (params.cursorTime) qs.set('cursor_time', params.cursorTime)
-    if (params.cursorId) qs.set('cursor_id', params.cursorId)
-    qs.set('limit', String(params.limit ?? 50))
-    return request<OverviewEventsResponse>(`/api/v1/overview/events?${qs}`)
-  },
+  getOverviewEvents: (params: { projectId?: string; name?: string; environment?: string; cursorTime?: string; cursorId?: string; limit?: number } = {}) =>
+    request<OverviewEventsResponse>(withQuery('/api/v1/overview/events', {
+      project_id: params.projectId,
+      name: params.name,
+      environment: params.environment,
+      cursor_time: params.cursorTime,
+      cursor_id: params.cursorId,
+      limit: params.limit ?? 50,
+    })),
 
   // ---- Canonical event catalog ----
   listCanonicalEvents: () =>
@@ -171,15 +156,13 @@ export const api = {
   deleteCanonicalFunnel: (id: string) =>
     request<void>(`/api/v1/overview/funnels/${id}`, { method: 'DELETE' }),
 
-  analyzeCanonicalFunnel: (id: string, opts: { from?: string; to?: string; segment?: string; projectIds?: string[] } = {}) => {
-    const qs = new URLSearchParams()
-    if (opts.from) qs.set('from', opts.from)
-    if (opts.to) qs.set('to', opts.to)
-    if (opts.segment !== undefined && opts.segment !== 'all') qs.set('segment', opts.segment)
-    if (opts.projectIds && opts.projectIds.length) qs.set('project_ids', opts.projectIds.join(','))
-    const q = qs.toString()
-    return request<CanonicalFunnelAnalysis>(`/api/v1/overview/funnels/${id}/analysis${q ? `?${q}` : ''}`)
-  },
+  analyzeCanonicalFunnel: (id: string, opts: { from?: string; to?: string; segment?: string; projectIds?: string[] } = {}) =>
+    request<CanonicalFunnelAnalysis>(withQuery(`/api/v1/overview/funnels/${id}/analysis`, {
+      from: opts.from,
+      to: opts.to,
+      segment: opts.segment === 'all' ? undefined : opts.segment,
+      project_ids: opts.projectIds,
+    })),
 
   // API Keys
   // Without a projectId this returns every project's keys, which is only ever
@@ -297,11 +280,11 @@ export const api = {
 
   getWidgetBreakdown: (projectId: string, widgetId: string, environment?: string) =>
     request<{ widget: DashboardWidget; breakdown: PropertyBreakdown[]; window: number }>(
-      `/api/v1/projects/${projectId}/widgets/${widgetId}/breakdown${environmentQuery(environment)}`
+      withQuery(`/api/v1/projects/${projectId}/widgets/${widgetId}/breakdown`, { environment })
     ),
 
   getBatchBreakdowns: (projectId: string, environment?: string) =>
-    request<{ results: WidgetBreakdownResult[] }>(`/api/v1/projects/${projectId}/widgets/breakdowns${environmentQuery(environment)}`),
+    request<{ results: WidgetBreakdownResult[] }>(withQuery(`/api/v1/projects/${projectId}/widgets/breakdowns`, { environment })),
 
   // Session distributions (for segment charts)
   getSessionDistributions: (projectId: string, environment?: string) =>
@@ -346,34 +329,16 @@ export const api = {
     }),
 
   // Page flows
-  getPageFlows: (projectId: string, params: { page?: string; range?: string; from?: string; to?: string; depth?: number; environment?: string }) => {
-    const qs = new URLSearchParams()
-    if (params.page) qs.set('page', params.page)
-    if (params.range) qs.set('range', params.range)
-    if (params.from) qs.set('from', params.from)
-    if (params.to) qs.set('to', params.to)
-    if (params.depth) qs.set('depth', String(params.depth))
-    if (params.environment) qs.set('environment', params.environment)
-    const q = qs.toString()
-    return request<FlowData>(`/api/v1/projects/${projectId}/flows${q ? `?${q}` : ''}`)
-  },
+  getPageFlows: (projectId: string, params: { page?: string; range?: string; from?: string; to?: string; depth?: number; environment?: string }) =>
+    request<FlowData>(withQuery(`/api/v1/projects/${projectId}/flows`, params)),
 
   // Recordings
   listRecordings: (projectId: string, params: {
     limit?: number; offset?: number; environment?: string; session_ids?: string[]
     device_type?: string; human_only?: boolean; page_url?: string
   } = {}) => {
-    const qs = new URLSearchParams()
-    if (params.limit) qs.set('limit', String(params.limit))
-    if (params.offset) qs.set('offset', String(params.offset))
-    if (params.environment) qs.set('environment', params.environment)
-    if (params.session_ids?.length) qs.set('session_ids', params.session_ids.join(','))
-    if (params.device_type) qs.set('device_type', params.device_type)
-    if (params.human_only) qs.set('human_only', 'true')
-    if (params.page_url) qs.set('page_url', params.page_url)
-    const q = qs.toString()
     return request<{ recordings: Recording[]; limit: number; offset: number }>(
-      `/api/v1/projects/${projectId}/recordings${q ? `?${q}` : ''}`
+      withQuery(`/api/v1/projects/${projectId}/recordings`, params)
     )
   },
 
@@ -399,19 +364,13 @@ export const api = {
     }),
 
   getFunnelStepSessions: (projectId: string, funnelId: string, step: number, params: { from?: string; to?: string; environment?: string } = {}) => {
-    const qs = new URLSearchParams()
-    for (const [key, value] of Object.entries(params)) if (value) qs.set(key, value)
-    const q = qs.toString()
     return request<{ session_ids: string[] }>(
-      `/api/v1/projects/${projectId}/funnels/${funnelId}/steps/${step}/sessions${q ? `?${q}` : ''}`
+      withQuery(`/api/v1/projects/${projectId}/funnels/${funnelId}/steps/${step}/sessions`, params)
     )
   },
 
   getFlowPageSessions: (projectId: string, page: string, params: { from?: string; to?: string } = {}) => {
-    const qs = new URLSearchParams({ page })
-    if (params.from) qs.set('from', params.from)
-    if (params.to) qs.set('to', params.to)
-    return request<{ session_ids: string[] }>(`/api/v1/projects/${projectId}/flows/sessions?${qs}`)
+    return request<{ session_ids: string[] }>(withQuery(`/api/v1/projects/${projectId}/flows/sessions`, { page, from: params.from, to: params.to }))
   },
 
   // Project integration health
