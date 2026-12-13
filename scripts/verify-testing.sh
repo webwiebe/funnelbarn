@@ -59,9 +59,11 @@ echo "== evaluate probe: ${PROBE_SECONDS}s at 1 req/s against flag '$FLAG_KEY'"
 body="$(printf '{"flag_key":"%s","default_value":false,"context":{"targeting_key":"verify-probe","session_id":"verify-probe"}}' "$FLAG_KEY")"
 
 # Bounded by a wall-clock deadline: each curl is capped at 10s, so the loop
-# ends at most 10s after PROBE_SECONDS even if the host stalls.
+# ends at most 10s after PROBE_SECONDS even if the host stalls. The deadline is
+# checked after a sample, so one sample is always taken: a host that stalls past
+# the deadline before the first check would otherwise report zero samples.
 deadline=$(($(date +%s) + PROBE_SECONDS))
-while [ "$(date +%s)" -lt "$deadline" ]; do
+while :; do
   started="$(date +%s)"
   out="$(curl -sS -o /dev/null -w '%{http_code} %{time_total} %header{server-timing}' --max-time 10 \
     -X POST "$BASE_URL/api/v1/evaluate" \
@@ -72,6 +74,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if [ "$(date +%s)" -le "$started" ]; then
     sleep 1
   fi
+  [ "$(date +%s)" -lt "$deadline" ] || break
 done
 
 total="$(wc -l <"$times" | tr -d ' ')"
