@@ -107,9 +107,12 @@ describe('CreateFunnelModal', () => {
     await waitFor(() => expect(mockApi.createFunnel).toHaveBeenCalledTimes(1))
     expect(mockApi.createFunnel).toHaveBeenCalledWith(
       'p1',
-      'Signup flow',
-      [{ event_name: 'page_view' }, { event_name: 'signup' }],
-      'session',
+      {
+        name: 'Signup flow',
+        steps: [{ event_name: 'page_view' }, { event_name: 'signup' }],
+        scope: 'session',
+        conversionWindowSeconds: undefined,
+      },
     )
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(createdFunnel))
     expect(mockTrackEvent).toHaveBeenCalledWith('funnel_created', {
@@ -136,10 +139,12 @@ describe('CreateFunnelModal', () => {
     await waitFor(() => expect(mockApi.createFunnel).toHaveBeenCalledTimes(1))
     expect(mockApi.createFunnel).toHaveBeenCalledWith(
       'p1',
-      'Issue to merge',
-      [{ event_name: 'issue_opened' }, { event_name: 'pr_merged' }],
-      'user',
-      7 * 24 * 3600,
+      {
+        name: 'Issue to merge',
+        steps: [{ event_name: 'issue_opened' }, { event_name: 'pr_merged' }],
+        scope: 'user',
+        conversionWindowSeconds: 7 * 24 * 3600,
+      },
     )
   })
 

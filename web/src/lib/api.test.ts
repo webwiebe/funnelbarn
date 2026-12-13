@@ -209,7 +209,7 @@ describe('api.createFunnel', () => {
   it('sends name and steps in POST body', async () => {
     const steps = [{ event_name: 'page_view' }]
     mockFetch(200, { id: 'f1', name: 'Checkout', steps: [] })
-    await api.createFunnel('proj1', 'Checkout', steps)
+    await api.createFunnel('proj1', { name: 'Checkout', steps })
     const [, options] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
     const body = JSON.parse(options.body as string)
     expect(body.name).toBe('Checkout')
@@ -340,8 +340,8 @@ describe('query strings of the read endpoints', () => {
   })
 
   it('leaves the segment out of a funnel analysis when it is all', async () => {
-    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', 'all'))).toBe('/api/v1/projects/p1/funnels/f1/analysis')
-    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', 'mobile', 's9', 'prod'))).toBe(
+    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', { segment: 'all' }))).toBe('/api/v1/projects/p1/funnels/f1/analysis')
+    expect(await urlOf(() => api.getFunnelAnalysis('p1', 'f1', { segment: 'mobile', segmentId: 's9', environment: 'prod' }))).toBe(
       '/api/v1/projects/p1/funnels/f1/analysis?segment=mobile&segment_id=s9&environment=prod',
     )
   })

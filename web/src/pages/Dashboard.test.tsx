@@ -147,7 +147,7 @@ describe('Dashboard', () => {
       env.value = 'staging'
       renderDashboard('p1')
       await waitFor(() =>
-        expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', undefined, undefined, 'staging'),
+        expect(mockApi.getFunnelAnalysis).toHaveBeenCalledWith('p1', 'f1', { environment: 'staging' }),
       )
     })
 
@@ -163,7 +163,7 @@ describe('Dashboard', () => {
         </MemoryRouter>,
       )
       await waitFor(() =>
-        expect(mockApi.getFunnelAnalysis).toHaveBeenLastCalledWith('p1', 'f1', undefined, undefined, 'production'),
+        expect(mockApi.getFunnelAnalysis).toHaveBeenLastCalledWith('p1', 'f1', { environment: 'production' }),
       )
     })
   })

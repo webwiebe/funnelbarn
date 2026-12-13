@@ -50,9 +50,12 @@ export function CreateFunnelModal({
         event_name: s.event_name,
         ...(s.filters.length > 0 ? { filters: s.filters.filter((f) => f.property && f.value) } : {}),
       }))
-      const f = scope === 'user'
-        ? await api.createFunnel(projectId, name, apiSteps, scope, Math.round(windowDays * DAY_SECONDS))
-        : await api.createFunnel(projectId, name, apiSteps, scope)
+      const f = await api.createFunnel(projectId, {
+        name,
+        steps: apiSteps,
+        scope,
+        conversionWindowSeconds: scope === 'user' ? Math.round(windowDays * DAY_SECONDS) : undefined,
+      })
       trackEvent('funnel_created', { funnel_name: name, step_count: steps.length })
       onCreated(f)
     } catch (e) {
