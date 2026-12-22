@@ -7,7 +7,7 @@ import { FlagEnvironments } from './FlagEnvironments'
 import { ConfigCurrentValue } from './ConfigCurrentValue'
 import { useFlagAnalysis } from './useFlagAnalysis'
 import { AnalyticsPanel, FlagHeader, FlagMeta, SplitTiles, useFlagActions } from './FlagDetailParts'
-import { safeParse } from './shape'
+import { flagView } from './shape'
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -40,20 +40,17 @@ export function FlagDetail({ flag, projectId, onUpdated, onDeleted }: {
   const [editing, setEditing] = useState(false)
   const actions = useFlagActions(flag, projectId, onUpdated, onDeleted)
 
-  const variants = safeParse<Record<string, unknown>>(flag.variants, {})
-  const split = safeParse<Record<string, number>>(flag.split, {})
-  const isConfig = flag.flag_kind === 'config'
-  const configValue = isConfig ? variants[flag.default_variant] : undefined
+  const view = flagView(flag)
 
   return (
     <div>
-      <FlagHeader flag={flag} isConfig={isConfig} configValue={configValue} actions={actions} onEdit={() => setEditing(true)} />
+      <FlagHeader flag={flag} view={view} actions={actions} onEdit={() => setEditing(true)} />
 
-      <FlagMeta flag={flag} isConfig={isConfig} />
+      <FlagMeta flag={flag} view={view} />
 
-      {!isConfig && <SplitTiles flag={flag} variants={variants} split={split} />}
+      {view.showSplit && <SplitTiles flag={flag} variants={view.variants} split={view.split} />}
 
-      {isConfig && <ConfigCurrentValue value={configValue} defaultVariant={flag.default_variant} />}
+      {view.isConfig && <ConfigCurrentValue value={view.configValue} defaultVariant={flag.default_variant} />}
 
       <FlagEnvironments projectId={projectId} flag={flag} />
 

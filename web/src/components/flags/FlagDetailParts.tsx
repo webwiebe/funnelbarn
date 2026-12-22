@@ -7,7 +7,8 @@ import { trackEvent } from '../../lib/analytics'
 import { Skeleton } from '../ui/Skeleton'
 import { C, statusBadge, originBadge, StatCard } from './shared'
 import { flagDate } from './flagListQuery'
-import { safeParse, toggleConfigBoolean } from './shape'
+import { isConfigFlag, safeParse, toggleConfigBoolean } from './shape'
+import type { FlagView } from './shape'
 import type { useFlagAnalysis } from './useFlagAnalysis'
 
 // alignBooleanSplit produces a new split where the *new default* is always
@@ -108,7 +109,7 @@ export function useFlagActions(
     try {
       // A config flag keeps its default variant and flips the value it holds:
       // renaming it to on/off points it at a variant the flag may not have.
-      const updated = await api.updateFlag(projectId, flag.id, flag.flag_kind === 'config'
+      const updated = await api.updateFlag(projectId, flag.id, isConfigFlag(flag)
         ? { ...flag, ...toggleConfigBoolean(flag) }
         : { ...flag, default_variant: newDefault, split: alignBooleanSplit(flag.split, newDefault) })
       onUpdated(updated)
@@ -136,10 +137,9 @@ export function useFlagActions(
   return { toggling, togglingDefault, deleting, toggleStatus, toggleDefault, handleDelete }
 }
 
-export function FlagHeader({ flag, isConfig, configValue, actions, onEdit }: {
+export function FlagHeader({ flag, view, actions, onEdit }: {
   flag: FeatureFlag
-  isConfig: boolean
-  configValue: unknown
+  view: FlagView
   actions: ReturnType<typeof useFlagActions>
   onEdit: () => void
 }) {
@@ -165,7 +165,7 @@ export function FlagHeader({ flag, isConfig, configValue, actions, onEdit }: {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
           {flag.flag_type === 'boolean' && (
-            <DefaultToggle value={isConfig ? configValue === true : flag.default_variant === 'on'} onChange={toggleDefault} disabled={togglingDefault} />
+            <DefaultToggle value={view.toggleValue} onChange={toggleDefault} disabled={togglingDefault} />
           )}
           {originBadge(flag.origin)}
           {statusBadge(flag.status)}
@@ -189,12 +189,12 @@ export function FlagHeader({ flag, isConfig, configValue, actions, onEdit }: {
   )
 }
 
-export function FlagMeta({ flag, isConfig }: { flag: FeatureFlag; isConfig: boolean }) {
+export function FlagMeta({ flag, view }: { flag: FeatureFlag; view: FlagView }) {
   return (
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 16, fontSize: 13, color: C.muted }}>
-        <div>Kind: <span style={{ color: C.text }}>{isConfig ? 'config value' : 'experiment'}</span></div>
+        <div>Kind: <span style={{ color: C.text }}>{view.kindLabel}</span></div>
         <div>Type: <span style={{ color: C.text }}>{flag.flag_type}</span></div>
-        {!isConfig && flag.flag_type !== 'boolean' && (
+        {view.showDefault && (
           <div>Default: <span style={{ color: C.text }}>{flag.default_variant}</span></div>
         )}
         {flag.conversion_event && <div>Conversion: <span style={{ color: C.text }}>{flag.conversion_event}</span></div>}

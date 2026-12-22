@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   parseConfigValue, configFlagType, configShape, parseTypedValue, booleanConfigShape, toggleConfigBoolean, configBooleanValue, configTypeOf, booleanShape, stringShape, initialConfigValue,
-  configDefaultName, initialConfigVariants, ruleVariants,
+  configDefaultName, initialConfigVariants, ruleVariants, flagView,
 } from './shape'
 import type { FeatureFlag } from '../../lib/api'
 
@@ -250,5 +250,36 @@ describe('boolean config flags', () => {
     })
     expect(toggleConfigBoolean(cfg({ default_variant: 'on' })).default_variant).toBe('off')
     expect(toggleConfigBoolean(cfg({})).default_variant).toBe('on')
+  })
+})
+
+describe('flagView', () => {
+  it('shows a config boolean by the value it holds, with no split and no default row', () => {
+    const view = flagView(cfg({ variants: '{"default":true}', default_variant: 'default' }))
+    expect(view).toMatchObject({
+      kind: 'config', isConfig: true, kindLabel: 'config value', configValue: true,
+      toggleValue: true, showSplit: false, showDefault: false,
+    })
+  })
+
+  it('shows a config boolean holding false as off', () => {
+    expect(flagView(cfg({ variants: '{"default":false}', default_variant: 'default' })).toggleValue).toBe(false)
+  })
+
+  it('shows an experiment by its default variant, with the split', () => {
+    const view = flagView(cfg({ flag_kind: 'experiment', default_variant: 'on', split: '{"on":60,"off":40}' }))
+    expect(view).toMatchObject({
+      kind: 'experiment', isConfig: false, kindLabel: 'experiment', configValue: undefined,
+      toggleValue: true, showSplit: true, showDefault: false, split: { on: 60, off: 40 },
+    })
+  })
+
+  it('names the default of a string experiment, and treats a flag without a kind as an experiment', () => {
+    const view = flagView(cfg({ flag_kind: '', flag_type: 'string', variants: '{"a":"a"}', default_variant: 'a' }))
+    expect(view).toMatchObject({ kind: 'experiment', showDefault: true, toggleValue: false })
+  })
+
+  it('falls back to empty variants and split when the stored JSON does not parse', () => {
+    expect(flagView(cfg({ variants: 'nope', split: 'nope' }))).toMatchObject({ variants: {}, split: {} })
   })
 })
