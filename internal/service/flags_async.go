@@ -2,12 +2,10 @@ package service
 
 import (
 	"context"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
 )
 
@@ -17,6 +15,7 @@ import (
 // keeps the synchronous behaviour.
 func (svc *FlagService) WithCommands(d command.Bus) *FlagService {
 	svc.commands = d
+	svc.chooseBookkeeper()
 	return svc
 }
 
@@ -28,6 +27,7 @@ func (svc *FlagService) WithCommands(d command.Bus) *FlagService {
 // published before its touch is queued. Without WithCommands it has no effect.
 func (svc *FlagService) WithBackgroundCommands(b command.Bus) *FlagService {
 	svc.background = b
+	svc.chooseBookkeeper()
 	return svc
 }
 
@@ -106,16 +106,6 @@ func (svc *FlagService) submit(ctx context.Context, c command.Command) {
 	svc.addWait(ctx, c.Kind(), svc.commands.Submit(ctx, c))
 }
 
-// submitBookkeeping queues c on the background bus when there is one, and on
-// the commands bus otherwise.
-func (svc *FlagService) submitBookkeeping(ctx context.Context, c command.Command) {
-	if svc.background == nil {
-		svc.submit(ctx, c)
-		return
-	}
-	svc.addWait(ctx, c.Kind(), svc.background.Submit(ctx, c))
-}
-
 // touchInterval throttles the last_evaluated_at write to at most one per flag
 // per minute. The gate it replaces was an origin filter, which limited write
 // amplification by excluding the flags that generate the most evaluations —
@@ -153,19 +143,5 @@ func (svc *FlagService) touchEvaluated(ctx context.Context, projectID, flagKey s
 	if !svc.shouldTouch(projectID, flagKey, time.Now()) {
 		return
 	}
-	if svc.commands != nil {
-		svc.submitBookkeeping(ctx, command.TouchFlagEvaluated{ProjectID: projectID, FlagKey: flagKey})
-		return
-	}
-	bblog.Go("flags-touch-evaluated", func() {
-		ctx := context.Background()
-		f, err := svc.store.FlagByKey(ctx, projectID, flagKey)
-		if err != nil {
-			return
-		}
-		if err := svc.store.TouchFlagEvaluated(ctx, f.ID); err != nil {
-			slog.WarnContext(ctx, "flag: touch last_evaluated_at", "err", err, "handled", true,
-				"flag_id", f.ID, "project_id", projectID)
-		}
-	})
+	svc.books.touch(ctx, projectID, flagKey)
 }

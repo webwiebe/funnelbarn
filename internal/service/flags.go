@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"regexp"
 	"sort"
 	"sync"
@@ -62,15 +61,18 @@ type FlagService struct {
 	// background, when set, takes the evaluation row and the last_evaluated_at
 	// touch instead of commands, so the request does not wait on their publish.
 	background command.Bus
+	books      bookkeeper    // chosen by chooseBookkeeper (flags_bookkeeping.go)
 	snapshot   *FlagSnapshot // answers evaluate's flag read from memory (flags_snapshot.go)
 }
 
 func NewFlagService(store ports.FlagRepo) *FlagService {
-	return &FlagService{
+	svc := &FlagService{
 		store:          store,
 		configCacheTTL: DefaultConfigCacheTTL,
 		touchedAt:      make(map[string]time.Time),
 	}
+	svc.chooseBookkeeper()
+	return svc
 }
 
 // WithConfigCacheTTL overrides the cache hint returned for config flags.
@@ -292,7 +294,8 @@ func evalTargetingKey(evalContext map[string]any) string {
 // recordEvaluation writes the analytics row for one evaluation. It is
 // best-effort: the evaluation already happened and only the row is lost, so a
 // storage failure is logged at Warn and the caller still gets its value. With a
-// dispatcher the row is queued and the request does not touch the write pool.
+// dispatcher the row is queued and the request does not touch the write pool
+// (see bookkeeper).
 func (svc *FlagService) recordEvaluation(ctx context.Context, flag domain.FeatureFlag, variant, targetingKey, sessionID string, ctxKeys []string, path string) {
 	eval := domain.FlagEvaluation{
 		FlagID:      flag.ID,
@@ -302,15 +305,7 @@ func (svc *FlagService) recordEvaluation(ctx context.Context, flag domain.Featur
 		SessionID:   sessionID,
 		ContextKeys: ctxKeys,
 	}
-	if svc.commands != nil {
-		svc.submitBookkeeping(ctx, command.RecordEvaluation{Eval: eval})
-		return
-	}
-	if err := svc.store.RecordEvaluation(ctx, eval); err != nil {
-		slog.WarnContext(ctx, "flag: record evaluation ("+path+")",
-			"err", err, "handled", true,
-			"flag_id", flag.ID, "project_id", flag.ProjectID)
-	}
+	svc.books.recordEvaluation(ctx, eval, path)
 }
 
 // flagKeyRe bounds auto-registration to sane keys so a spam caller can't create
@@ -377,37 +372,14 @@ func (svc *FlagService) EvaluateOrRegisterFlag(ctx context.Context, projectID, f
 	if n, cerr := svc.store.CountAutoFlags(ctx, projectID); cerr == nil && n >= maxAuto {
 		return FlagEvalResult{}, fmt.Errorf("project %s: %w", projectID, domain.ErrAutoRegisterLimit)
 	}
-	if svc.commands != nil {
-		// No synchronous write: the flag is created by the dispatcher and the
-		// caller gets what a freshly registered inert flag evaluates to.
-		auto := buildAutoFlag(projectID, flagKey, defaultValue, kind)
-		svc.submit(ctx, command.EnsureAutoFlag{Flag: auto, Max: maxAuto})
-		// FIFO order guarantees the flag exists when the touch is applied.
-		svc.touchEvaluated(ctx, projectID, flagKey)
-		return FlagEvalResult{
-			Value:              defaultValue,
-			Variant:            "default",
-			Reason:             "DISABLED",
-			FlagKey:            flagKey,
-			CacheMaxAgeSeconds: svc.cacheHintSeconds(auto),
-		}, nil
-	}
-	if _, cerr := svc.store.EnsureAutoFlag(ctx, buildAutoFlag(projectID, flagKey, defaultValue, kind)); cerr != nil {
-		slog.WarnContext(ctx, "flag: auto-register failed", "err", cerr, "handled", true,
-			"project_id", projectID, "flag_key", flagKey)
-		// Still hand the caller its default so the SDK is unaffected.
-		return FlagEvalResult{Value: defaultValue, Variant: "default", Reason: "DISABLED", FlagKey: flagKey}, nil
-	}
-	// Re-evaluate now that the inert flag exists (returns default, reason
-	// DISABLED). Record this evaluation too: the flag is brand new, so the
-	// sweep's COALESCE would fall back to created_at either way, but leaving it
-	// null here means a flag auto-registered and then evaluated once a day
-	// keeps reading as never-evaluated.
-	res, err = svc.EvaluateFlag(ctx, projectID, flagKey, evalContext)
-	if err == nil {
-		svc.touchEvaluated(ctx, projectID, flagKey)
-	}
-	return res, err
+	return svc.books.autoRegister(ctx, autoRegistration{
+		flag:         buildAutoFlag(projectID, flagKey, defaultValue, kind),
+		defaultValue: defaultValue,
+		max:          maxAuto,
+		reevaluate: func() (FlagEvalResult, error) {
+			return svc.EvaluateFlag(ctx, projectID, flagKey, evalContext)
+		},
+	})
 }
 
 func (svc *FlagService) AnalyzeFlag(ctx context.Context, flag domain.FeatureFlag, from, to time.Time) ([]domain.FlagAnalysisResult, error) {
