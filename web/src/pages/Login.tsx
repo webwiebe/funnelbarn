@@ -5,7 +5,8 @@ import { useProjects } from '../lib/projects'
 import { api, ApiError } from '../lib/api'
 import { trackEvent } from '../lib/analytics'
 import { C } from '../lib/theme'
-import { useAuthFailed } from '../lib/useAuthFailed'
+import { useAuthFailed, useSignInError } from '../lib/useAuthFailed'
+import { signInErrorMessage, withReturnTo } from '../lib/signInErrors'
 import { ErrorBanner, FormField } from '../components/auth/LoginParts'
 import { FullPageSpinner } from '../components/ui/FullPageSpinner'
 
@@ -18,14 +19,16 @@ function useAuthMode(): { mode: AuthMode; authError: boolean; localAuthAvailable
   const [mode, setMode] = useState<AuthMode>({ kind: 'loading' })
   const [localAuthAvailable, setLocalAuthAvailable] = useState(false)
   const authError = useAuthFailed()
+  const returnTo = new URLSearchParams(window.location.search).get('return_to')
 
   useEffect(() => {
     api.getClientConfig().then((cfg) => {
       setLocalAuthAvailable(cfg.local_auth_available ?? false)
       if (cfg.oidc?.enabled && cfg.oidc.loginURL) {
-        setMode({ kind: 'redirect', url: cfg.oidc.loginURL })
+        const url = withReturnTo(cfg.oidc.loginURL, returnTo)
+        setMode({ kind: 'redirect', url })
         if (!authError) {
-          window.location.assign(cfg.oidc.loginURL)
+          window.location.assign(url)
         }
       } else {
         setMode({ kind: 'local' })
@@ -86,6 +89,7 @@ function Card({ children }: { children: React.ReactNode }) {
 
 function RedirectView({ url, authError, localAuthAvailable }: { url: string; authError: boolean; localAuthAvailable: boolean }) {
   const [showLocalForm, setShowLocalForm] = useState(false)
+  const code = useSignInError()
 
   if (showLocalForm) {
     return <LocalLoginForm />
@@ -95,7 +99,7 @@ function RedirectView({ url, authError, localAuthAvailable }: { url: string; aut
     <Card>
       {authError ? (
         <>
-          <ErrorBanner centered>SSO login failed. Please try again.</ErrorBanner>
+          <ErrorBanner centered>{signInErrorMessage(code ?? '')}</ErrorBanner>
           <a
             href={url}
             style={{
@@ -113,7 +117,7 @@ function RedirectView({ url, authError, localAuthAvailable }: { url: string; aut
               boxSizing: 'border-box',
             }}
           >
-            Try again
+            Sign in again
           </a>
           {localAuthAvailable && (
             <button
@@ -166,10 +170,10 @@ function LocalLoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const authError = useAuthFailed()
+  const code = useSignInError()
   useEffect(() => {
-    if (authError) setError('Login failed. Please try again.')
-  }, [authError])
+    if (code !== null) setError(signInErrorMessage(code))
+  }, [code])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()

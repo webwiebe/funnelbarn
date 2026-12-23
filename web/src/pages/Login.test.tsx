@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Login from './Login'
@@ -155,5 +155,54 @@ describe('Login', () => {
     await waitFor(() =>
       expect(screen.queryByLabelText(/username/i)).not.toBeInTheDocument(),
     )
+  })
+
+  describe('after a failed sign-in', () => {
+    const sso = { oidc: { enabled: true, loginURL: '/api/v1/oidc/login' }, local_auth_available: false }
+    afterEach(() => window.history.pushState({}, '', '/'))
+
+    it.each([
+      ['expired', /took too long/],
+      ['failed', /did not complete/],
+      ['unavailable', /not available right now/],
+      ['access_denied', /no access to FunnelBarn/],
+    ])('shows the %s message with a Sign in again button', async (code, text) => {
+      window.history.pushState({}, '', `/login?error=${code}`)
+      mockGetClientConfig.mockResolvedValue(sso)
+      renderLogin()
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/api/v1/oidc/login')
+    })
+
+    it('shows the general message for an unknown code and never the URL text', async () => {
+      window.history.pushState({}, '', '/login?error=%3Cb%3Eevil%3C%2Fb%3E')
+      mockGetClientConfig.mockResolvedValue(sso)
+      renderLogin()
+      expect(await screen.findByText(/did not complete/)).toBeInTheDocument()
+      expect(screen.queryByText(/evil/)).not.toBeInTheDocument()
+    })
+
+    it('keeps the wanted page on the Sign in again link', async () => {
+      window.history.pushState({}, '', '/login?error=expired&return_to=%2Ffunnels')
+      mockGetClientConfig.mockResolvedValue(sso)
+      renderLogin()
+      const link = await screen.findByRole('link', { name: 'Sign in again' })
+      expect(link).toHaveAttribute('href', '/api/v1/oidc/login?return_to=%2Ffunnels')
+    })
+
+    it('drops a foreign return path', async () => {
+      window.history.pushState({}, '', '/login?error=expired&return_to=https%3A%2F%2Fevil.example')
+      mockGetClientConfig.mockResolvedValue(sso)
+      renderLogin()
+      const link = await screen.findByRole('link', { name: 'Sign in again' })
+      expect(link).toHaveAttribute('href', '/api/v1/oidc/login')
+    })
+
+    it('shows the message above the password form when SSO is off', async () => {
+      window.history.pushState({}, '', '/login?error=expired')
+      renderLogin()
+      expect(await screen.findByText(/took too long/)).toBeInTheDocument()
+      expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
+    })
   })
 })
