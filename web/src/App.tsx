@@ -27,13 +27,15 @@ import { FullPageSpinner } from './components/ui/FullPageSpinner'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth()
+  const location = useLocation()
 
   if (isLoading) {
     return <FullPageSpinner />
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    const wanted = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/login?return_to=${wanted}`} replace />
   }
 
   return <>{children}</>

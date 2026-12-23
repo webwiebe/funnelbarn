@@ -30,12 +30,12 @@ describe('ErrorBanner', () => {
 describe('useAuthFailed', () => {
   afterEach(() => window.history.pushState({}, '', '/'))
 
-  it('is true only for error=auth_failed', () => {
+  it('is true whenever the URL carries an error code', () => {
     window.history.pushState({}, '', '/login')
     expect(renderHook(() => useAuthFailed()).result.current).toBe(false)
     window.history.pushState({}, '', '/login?error=other')
-    expect(renderHook(() => useAuthFailed()).result.current).toBe(false)
-    window.history.pushState({}, '', '/login?error=auth_failed')
+    expect(renderHook(() => useAuthFailed()).result.current).toBe(true)
+    window.history.pushState({}, '', '/login?error=expired')
     expect(renderHook(() => useAuthFailed()).result.current).toBe(true)
   })
 })

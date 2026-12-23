@@ -46,11 +46,13 @@ func (s *Server) handleOIDCConfidentialLogin(w http.ResponseWriter, r *http.Requ
 	authURL, err := s.oidc.AuthorizeURL(state, nonce, verifier)
 	if err != nil {
 		tracing.RecordError(span, err)
-		slog.WarnContext(r.Context(), "oidc: build authorize url", "error", err)
-		jsonError(w, "oidc unavailable", http.StatusServiceUnavailable)
+		s.oidcFailure(w, r, oidcCodeUnavailable, "build authorize url: "+err.Error(), "oidc unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	secure := s.isSecureRequest(r)
+	if returnTo := sanitizeReturnTo(r.URL.Query().Get("return_to")); returnTo != oidcDefaultReturn {
+		http.SetCookie(w, oidcConfShortLivedCookie(oidcConfReturnCookie, returnTo, secure))
+	}
 	http.SetCookie(w, oidcConfShortLivedCookie(oidcConfStateCookie, state+"|"+verifier, secure))
 	http.SetCookie(w, oidcConfShortLivedCookie(oidcConfNonceCookie, nonce, secure))
 	http.Redirect(w, r, authURL, http.StatusFound)
@@ -61,33 +63,36 @@ func (s *Server) handleOIDCConfidentialLogin(w http.ResponseWriter, r *http.Requ
 type oidcCallbackInput struct{ code, nonce, verifier string }
 
 // readOIDCCallbackInput checks the state cookie against the state query value
-// and reads the nonce cookie and the authorization code. ok is false when a
-// 400 has been written.
-func readOIDCCallbackInput(w http.ResponseWriter, r *http.Request, span trace.Span) (oidcCallbackInput, bool) {
+// and reads the nonce cookie and the authorization code. ok is false when the
+// request has been answered.
+func (s *Server) readOIDCCallbackInput(w http.ResponseWriter, r *http.Request, span trace.Span) (oidcCallbackInput, bool) {
 	stateCookie, err := r.Cookie(oidcConfStateCookie)
 	if err != nil || stateCookie.Value == "" {
 		tracing.RecordError(span, errors.New("oidc: state cookie missing"))
-		slog.WarnContext(r.Context(), "oidc: state cookie missing")
-		jsonError(w, "oidc state mismatch", http.StatusBadRequest)
+		s.oidcStaleFlow(w, r, "state cookie missing")
 		return oidcCallbackInput{}, false
 	}
 	state, verifier, ok := parseStateCookie(stateCookie.Value)
 	if !ok || state != r.URL.Query().Get("state") {
 		tracing.RecordError(span, errors.New("oidc: state mismatch"))
-		slog.WarnContext(r.Context(), "oidc: state mismatch")
-		jsonError(w, "oidc state mismatch", http.StatusBadRequest)
+		s.oidcStaleFlow(w, r, "state mismatch")
+		return oidcCallbackInput{}, false
+	}
+	if providerErr := r.URL.Query().Get("error"); providerErr != "" {
+		tracing.RecordError(span, errors.New("oidc: provider error"))
+		s.oidcFailure(w, r, oidcProviderCode(providerErr), "provider returned "+providerErr, "oidc provider error", http.StatusBadRequest)
 		return oidcCallbackInput{}, false
 	}
 	nonceCookie, err := r.Cookie(oidcConfNonceCookie)
 	if err != nil || nonceCookie.Value == "" {
 		tracing.RecordError(span, errors.New("oidc: nonce cookie missing"))
-		jsonError(w, "oidc nonce missing", http.StatusBadRequest)
+		s.oidcStaleFlow(w, r, "nonce cookie missing")
 		return oidcCallbackInput{}, false
 	}
 	code := r.URL.Query().Get("code")
 	if code == "" {
 		tracing.RecordError(span, errors.New("oidc: code missing"))
-		jsonError(w, "oidc code missing", http.StatusBadRequest)
+		s.oidcFailure(w, r, oidcCodeFailed, "code missing", "oidc code missing", http.StatusBadRequest)
 		return oidcCallbackInput{}, false
 	}
 	return oidcCallbackInput{code: code, nonce: nonceCookie.Value, verifier: verifier}, true
@@ -105,7 +110,7 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 	defer span.End()
 	r = r.WithContext(ctx)
 
-	in, ok := readOIDCCallbackInput(w, r, span)
+	in, ok := s.readOIDCCallbackInput(w, r, span)
 	if !ok {
 		return
 	}
@@ -113,8 +118,7 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 	result, err := s.oidc.ExchangeFull(r.Context(), code, nonce, verifier)
 	if err != nil {
 		tracing.RecordError(span, err)
-		slog.WarnContext(r.Context(), "oidc: exchange failed", "error", err)
-		jsonError(w, "oidc exchange failed", http.StatusUnauthorized)
+		s.oidcFailure(w, r, oidcCodeFailed, "exchange failed: "+err.Error(), "oidc exchange failed", http.StatusUnauthorized)
 		return
 	}
 	claims := result.Claims
@@ -123,7 +127,7 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 		tracing.RecordError(span, errors.New("oidc: access denied"))
 		slog.WarnContext(r.Context(), "oidc: access denied",
 			"sub", claims.Subject, "organization_id", claims.OrganizationID, "groups", claims.Groups, "roles", claims.Roles)
-		jsonError(w, "access denied: this account has no access role in the organization it is signed in to. Switch to your home organization in IAMBarn and sign in again", http.StatusForbidden)
+		s.oidcFailure(w, r, oidcCodeDenied, "access denied", "access denied: this account has no access role in the organization it is signed in to. Switch to your home organization in IAMBarn and sign in again", http.StatusForbidden)
 		return
 	}
 	if s.sessionManager == nil || s.webSessions == nil {
@@ -132,7 +136,7 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 		tracing.RecordError(span, err)
 		slog.ErrorContext(r.Context(), "oidc: session store not configured",
 			"handled", false, "sub", claims.Subject)
-		jsonError(w, "session unavailable", http.StatusServiceUnavailable)
+		s.oidcFailure(w, r, oidcCodeUnavailable, "session store not configured", "session unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	username := claims.PreferredName()
@@ -164,7 +168,7 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 		tracing.RecordError(span, err)
 		slog.ErrorContext(r.Context(), "oidc: failed to create session",
 			"err", err, "handled", false, "sub", claims.Subject, "username", username)
-		jsonError(w, "session unavailable", http.StatusServiceUnavailable)
+		s.oidcFailure(w, r, oidcCodeUnavailable, "create session failed", "session unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	// Non-HttpOnly hint so the SPA can show OIDC-specific UI (e.g. the
@@ -178,12 +182,11 @@ func (s *Server) handleOIDCConfidentialCallback(w http.ResponseWriter, r *http.R
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
-	// Clear the short-lived state/nonce cookies.
-	http.SetCookie(w, oidcConfShortLivedCookie(oidcConfStateCookie, "", secure))
-	http.SetCookie(w, oidcConfShortLivedCookie(oidcConfNonceCookie, "", secure))
+	returnTo := readOIDCReturn(r)
+	s.clearOIDCFlowCookies(w, r)
 
 	slog.InfoContext(r.Context(), "oidc login", "sub", claims.Subject, "sid", claims.SessionID, "username", username)
-	http.Redirect(w, r, "/dashboard", http.StatusFound)
+	http.Redirect(w, r, returnTo, http.StatusFound)
 }
 
 // issueWebSession mints an opaque session handle, persists the session row,

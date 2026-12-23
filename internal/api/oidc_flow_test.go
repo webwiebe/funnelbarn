@@ -397,6 +397,13 @@ func oidcCallbackCode(t *testing.T, extra map[string]any) int {
 
 func oidcCallback(t *testing.T, extra map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
+	return oidcCallbackAs(t, false, extra)
+}
+
+// oidcCallbackAs runs a full callback; browser sends the Accept header a
+// browser navigation carries.
+func oidcCallbackAs(t *testing.T, browser bool, extra map[string]any) *httptest.ResponseRecorder {
+	t.Helper()
 	f := newFakeIdP(t)
 	srv, _ := oidcFlowServer(t, f, nil)
 
@@ -414,6 +421,9 @@ func oidcCallback(t *testing.T, extra map[string]any) *httptest.ResponseRecorder
 	})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/oidc/callback?state="+url.QueryEscape(loc.Query().Get("state"))+"&code=c", nil)
+	if browser {
+		req.Header.Set("Accept", "text/html")
+	}
 	for _, c := range cookies {
 		req.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
 	}
