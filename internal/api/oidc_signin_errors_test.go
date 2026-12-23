@@ -162,7 +162,7 @@ func TestProviderUnreachableAtStartRedirectsToTheSignInPage(t *testing.T) {
 }
 
 func TestReturnPathStaysOnTheSite(t *testing.T) {
-	for _, raw := range []string{"https://evil.example/", "//evil.example", "/\\evil.example", "evil", "/a\r\nSet-Cookie: x=1"} {
+	for _, raw := range []string{"https://evil.example/", "//evil.example", "/\\evil.example", "evil", "/a\r\nSet-Cookie: x=1", "/\t/evil.example", "/\n/evil.example"} {
 		if got := sanitizeReturnTo(raw); got != oidcDefaultReturn {
 			t.Errorf("sanitizeReturnTo(%q) = %q, want the dashboard", raw, got)
 		}
