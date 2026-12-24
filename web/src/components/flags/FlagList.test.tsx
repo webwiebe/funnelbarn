@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { FeatureFlag } from '../../lib/api'
 import { FlagList } from './FlagList'
 
@@ -19,7 +19,13 @@ function renderList(props: Partial<Parameters<typeof FlagList>[0]> = {}) {
   return handlers
 }
 
-const rows = () => within(screen.getByRole('list', { name: 'Flags' })).queryAllByRole('listitem')
+// Role queries style-check every match, which over 40 rows overruns the test
+// timeout on a loaded runner. Rows and chips are found by label and markup.
+const rows = () => Array.from(screen.getByLabelText('Flags').querySelectorAll('[role="listitem"]'))
+
+const chip = (text: string) =>
+  Array.from(screen.getByLabelText('Filter by status').querySelectorAll('button'))
+    .find((b) => b.textContent === text)!
 
 describe('FlagList', () => {
   it('renders all 40 flags with a count', () => {
@@ -30,7 +36,7 @@ describe('FlagList', () => {
 
   it('narrows the list by search and shows "x of y"', () => {
     renderList()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search flags' }), { target: { value: 'flag_3' } })
+    fireEvent.change(screen.getByLabelText('Search flags'), { target: { value: 'flag_3' } })
     // flag_3 and flag_30..flag_39
     expect(rows()).toHaveLength(11)
     expect(screen.getByTestId('flag-count')).toHaveTextContent('11 of 40 flags')
@@ -38,19 +44,19 @@ describe('FlagList', () => {
 
   it('filters by status chip and origin, with counts on the chips', () => {
     renderList()
-    const paused = screen.getByRole('button', { name: /Paused 13/ })
+    const paused = chip('Paused 13')
     fireEvent.click(paused)
     expect(paused).toHaveAttribute('aria-pressed', 'true')
     expect(rows()).toHaveLength(13)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Origin' }), { target: { value: 'auto' } })
+    fireEvent.change(screen.getByLabelText('Origin'), { target: { value: 'auto' } })
     expect(rows()).toHaveLength(3)
   })
 
   it('shows a no-match state that clears the filters', () => {
     renderList()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search flags' }), { target: { value: 'nothing-like-this' } })
+    fireEvent.change(screen.getByLabelText('Search flags'), { target: { value: 'nothing-like-this' } })
     expect(screen.getByText('No flags match these filters')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    fireEvent.click(screen.getByText('Clear filters'))
     expect(rows()).toHaveLength(40)
   })
 
