@@ -58,6 +58,13 @@ export interface FunnelBarnOptions {
    */
   disableRecording?: boolean;
   /**
+   * Leave the device and preference details out (default: false): no
+   * `session_signals` on any page view, so no screen size, pixel ratio, touch,
+   * core count, dark mode, reduced motion or time zone. Web vitals are still
+   * sent. On the script tag: `data-no-session-signals`.
+   */
+  disableSessionSignals?: boolean;
+  /**
    * Names of form fields (the `name` attribute) a recording may show readable.
    * Every other input, textarea and select is masked, and so is the text of a
    * contenteditable element. A site opts a field out here by name; there is no

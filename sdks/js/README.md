@@ -137,6 +137,7 @@ How it behaves:
 | `sessionMaxAge` | `number` | `86400000` | Hard cap on session lifetime in ms, regardless of activity |
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page, whatever the server config says. Script tag: `data-no-recording` |
 | `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
+| `disableSessionSignals` | `boolean` | `false` | Send no device or preference details with page views. Script tag: `data-no-session-signals` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names a recording may show readable; every other input is masked |
 | `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab (see below) |
 
@@ -148,6 +149,13 @@ recording may show with `recordUnmaskInputs: ['coupon']`. Set
 `disableRecording: true`, or add `data-no-recording` to the script tag, to rule
 recording out on a page: it never starts, whatever the server config says.
 Version 1.1.0 and earlier masked only password fields.
+
+#### Leaving out device details
+
+The first page view of a load carries the screen size, pixel ratio, touch, CPU
+core count, dark mode, reduced motion and time zone. Set
+`disableSessionSignals: true`, or add `data-no-session-signals` to the script
+tag, to send none of them. Web vitals are still sent.
 
 #### Addresses without the query string
 
