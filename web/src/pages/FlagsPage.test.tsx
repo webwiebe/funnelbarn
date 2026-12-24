@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Flags from './Flags'
 import type { FeatureFlag } from '../lib/api'
@@ -64,8 +64,9 @@ describe('Flags page', () => {
   it('shows the detail of the flag named in the URL', async () => {
     render(page('/flags/p1?flag=new-checkout'))
     await screen.findByText('Dark mode')
+    // The list can render before the flag from the URL is selected.
+    await waitFor(() => expect(mockApi.getFlagAnalysis).toHaveBeenCalled())
     expect(screen.queryByText('Select a flag to view results')).not.toBeInTheDocument()
-    expect(mockApi.getFlagAnalysis).toHaveBeenCalled()
   })
 
   it('shows a failed load as an error and not as an empty project', async () => {
