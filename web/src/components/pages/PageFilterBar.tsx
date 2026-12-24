@@ -3,10 +3,10 @@ import { Search, X } from 'lucide-react'
 import { C } from '../../lib/theme'
 import type { PageFilters } from '../../lib/usePageFilters'
 
-const RANGES = [['24h', '24h'], ['7d', '7d'], ['30d', '30d']] as const
+export const RANGES = [['24h', '24h'], ['7d', '7d'], ['30d', '30d']] as const
 const DEVICES = [['', 'All devices'], ['desktop', 'Desktop'], ['mobile', 'Mobile'], ['tablet', 'Tablet']] as const
 
-function Choices({ label, value, options, onPick }: {
+export function Choices({ label, value, options, onPick }: {
   label: string
   value: string
   options: readonly (readonly [string, string])[]

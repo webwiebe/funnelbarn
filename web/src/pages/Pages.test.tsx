@@ -72,6 +72,7 @@ describe('Pages', () => {
     expect(within(table).getByText('90%')).toBeTruthy()
     expect(within(table).getByText('–')).toBeTruthy()
     expect(within(table).getByRole('link', { name: 'Open site.test/pricing' }).getAttribute('href')).toBe('https://site.test/pricing')
+    expect(within(table).getByRole('link', { name: '/pricing' }).getAttribute('href')).toBe('/pages/p1/view?page=site.test%2Fpricing')
     expect(screen.getByText('1–50 of 120')).toBeTruthy()
     expect(mockPages.listPages).toHaveBeenCalledWith('p1', {
       range: '30d', environment: 'production', device: '', q: '', sort: 'views', order: 'desc', limit: 50, offset: 0,

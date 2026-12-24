@@ -131,6 +131,8 @@ func goldenGETCases(s *goldenSeed) []goldenCase {
 	sess("pages_a_mobile_search", w(p(A, "/pages?device=mobile&q=pric&environment=production")))
 	add("pages_a_token", w(p(A, "/pages")), authKey, s.KeyAAnalytics)
 	sess("pages_b", w(p(B, "/pages")))
+	sess("pages_a_detail", w(p(A, "/pages/detail?page=acme.example%2F")))
+	sess("pages_a_detail_filtered", w(p(A, "/pages/detail?page=acme.example%2Fpricing&device=mobile&prev=acme.example%2F")))
 	sess("flows_a_page", w(p(A, "/flows?page=https://acme.example/pricing&depth=3")))
 	sess("flows_sessions_a", w(p(A, "/flows/sessions?page=https://acme.example/pricing")))
 

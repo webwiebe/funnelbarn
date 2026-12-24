@@ -38,7 +38,9 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - **FR-020**: A page MUST have its own address, with filters in the URL so a view can be shared.
 - **FR-021**: It MUST show views over time, the totals of the list, load speed, sources and campaigns, previous and next pages, device, browser, operating system, country, datacenter or residential, and light or dark.
 - **FR-022**: Every breakdown row MUST act as a filter for the whole screen.
-- **FR-023**: Every table MUST sort per column and page as in FR-011.
+- **FR-023**: Every table MUST sort per column and page. The breakdown cards sit side by side, so they show 10 rows with 10, 25, 50 and 100 to choose from, and hold at most the 500 largest values.
+- **FR-024**: `GET /api/v1/projects/{id}/pages/detail?page=` returns it, to a session or a key with `analytics:read`. Each breakdown (`source`, `campaign`, `medium`, `prev`, `next`, `device`, `browser`, `os`, `country`, `connection`, `scheme`) is also a filter parameter, with `(none)` for the views that have no value. Load times are the value three in four views stayed under.
+- **FR-025**: The screen is `/pages/:projectId/view?page=`, opened from the list, which passes on its period and device.
 
 ### Overview (slice 3)
 
@@ -68,11 +70,13 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 - FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
+- FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| Only the data and the page list (FR-001 to FR-013) exist. | The screens of FR-020 onwards are not built yet (#689). |
+| Only the data, the page list and the page screen (FR-001 to FR-025) exist. | The overview graphs, recordings, visitors and new signals of FR-030 onwards are not built yet (#689). |
+| The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The list shows returning visits and no visitor count. | FR-045 is not met. |
 | The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |

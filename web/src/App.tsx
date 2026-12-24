@@ -15,6 +15,7 @@ import FlagUsage from './pages/FlagUsage'
 import Insights from './pages/Insights'
 import Flows from './pages/Flows'
 import Pages from './pages/Pages'
+import PageDetail from './pages/PageDetail'
 import Sessions from './pages/Sessions'
 import Agents from './pages/Agents'
 import Overview from './pages/Overview'
@@ -178,6 +179,10 @@ function AppRoutes() {
         <Route
           path="/pages/:projectId"
           element={<ProtectedRoute><Pages /></ProtectedRoute>}
+        />
+        <Route
+          path="/pages/:projectId/view"
+          element={<ProtectedRoute><PageDetail /></ProtectedRoute>}
         />
         <Route
           path="/live"

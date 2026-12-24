@@ -42,3 +42,40 @@ export interface PageListParams {
 
 export const listPages = (projectId: string, params: PageListParams) =>
   request<PageListing>(withQuery(`/api/v1/projects/${projectId}/pages`, { ...params }))
+
+export interface Timing {
+  ttfb_ms: number | null
+  fcp_ms: number | null
+  lcp_ms: number | null
+  /** Views that reported any of the three. */
+  samples: number
+}
+
+export interface DayCounts extends PageCounts {
+  day: string
+}
+
+export interface ValueCounts extends PageCounts {
+  value: string
+}
+
+export interface PageDetailData {
+  page: string
+  totals: PageCounts
+  timing: Timing
+  series: DayCounts[]
+  breakdowns: Record<string, ValueCounts[]>
+}
+
+/** How a filter asks for the views that have no value. */
+export const NO_VALUE = '(none)'
+
+export interface PageDetailParams {
+  page: string
+  range: string
+  environment: string
+  filters: Record<string, string>
+}
+
+export const getPageDetail = (projectId: string, { filters, ...params }: PageDetailParams) =>
+  request<PageDetailData>(withQuery(`/api/v1/projects/${projectId}/pages/detail`, { ...params, ...filters }))

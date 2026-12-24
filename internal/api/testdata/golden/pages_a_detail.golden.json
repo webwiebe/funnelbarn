@@ -1,0 +1,534 @@
+{
+  "body": {
+    "breakdowns": {
+      "browser": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 7,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 14,
+          "exit_rate": 0.5,
+          "exits": 7,
+          "returning_visits": 0,
+          "value": "Chrome",
+          "views": 14,
+          "visits": 14
+        },
+        {
+          "bounce_rate": 0.46153846153846156,
+          "bounces": 6,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 13,
+          "exit_rate": 0.46153846153846156,
+          "exits": 6,
+          "returning_visits": 0,
+          "value": "Firefox",
+          "views": 13,
+          "visits": 13
+        },
+        {
+          "bounce_rate": 0.5384615384615384,
+          "bounces": 7,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 13,
+          "exit_rate": 0.5384615384615384,
+          "exits": 7,
+          "returning_visits": 0,
+          "value": "Safari",
+          "views": 13,
+          "visits": 13
+        }
+      ],
+      "campaign": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 16,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 32,
+          "exit_rate": 0.5,
+          "exits": 16,
+          "returning_visits": 0,
+          "value": "",
+          "views": 32,
+          "visits": 32
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "spring-A",
+          "views": 8,
+          "visits": 8
+        }
+      ],
+      "connection": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 20,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 40,
+          "exit_rate": 0.5,
+          "exits": 20,
+          "returning_visits": 0,
+          "value": "broadband",
+          "views": 40,
+          "visits": 40
+        }
+      ],
+      "country": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "DE",
+          "views": 8,
+          "visits": 8
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "FR",
+          "views": 8,
+          "visits": 8
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "GB",
+          "views": 8,
+          "visits": 8
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "NL",
+          "views": 8,
+          "visits": 8
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "US",
+          "views": 8,
+          "visits": 8
+        }
+      ],
+      "device": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 7,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 14,
+          "exit_rate": 0.5,
+          "exits": 7,
+          "returning_visits": 0,
+          "value": "desktop",
+          "views": 14,
+          "visits": 14
+        },
+        {
+          "bounce_rate": 0.5384615384615384,
+          "bounces": 7,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 13,
+          "exit_rate": 0.5384615384615384,
+          "exits": 7,
+          "returning_visits": 0,
+          "value": "mobile",
+          "views": 13,
+          "visits": 13
+        },
+        {
+          "bounce_rate": 0.46153846153846156,
+          "bounces": 6,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 13,
+          "exit_rate": 0.46153846153846156,
+          "exits": 6,
+          "returning_visits": 0,
+          "value": "tablet",
+          "views": 13,
+          "visits": 13
+        }
+      ],
+      "medium": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 16,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 32,
+          "exit_rate": 0.5,
+          "exits": 16,
+          "returning_visits": 0,
+          "value": "",
+          "views": 32,
+          "visits": 32
+        },
+        {
+          "bounce_rate": 0.5,
+          "bounces": 4,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 8,
+          "exit_rate": 0.5,
+          "exits": 4,
+          "returning_visits": 0,
+          "value": "email",
+          "views": 8,
+          "visits": 8
+        }
+      ],
+      "next": [
+        {
+          "bounce_rate": 1,
+          "bounces": 20,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 20,
+          "exit_rate": 1,
+          "exits": 20,
+          "returning_visits": 0,
+          "value": "",
+          "views": 20,
+          "visits": 20
+        },
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 20,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "acme.example/pricing",
+          "views": 20,
+          "visits": 20
+        }
+      ],
+      "os": [
+        {
+          "bounce_rate": 1,
+          "bounces": 10,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 1,
+          "exits": 10,
+          "returning_visits": 0,
+          "value": "Android",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "Windows",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 1,
+          "bounces": 10,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 1,
+          "exits": 10,
+          "returning_visits": 0,
+          "value": "iOS",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "macOS",
+          "views": 10,
+          "visits": 10
+        }
+      ],
+      "prev": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 20,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 40,
+          "exit_rate": 0.5,
+          "exits": 20,
+          "returning_visits": 0,
+          "value": "",
+          "views": 40,
+          "visits": 40
+        }
+      ],
+      "scheme": [
+        {
+          "bounce_rate": 0.5,
+          "bounces": 13,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 26,
+          "exit_rate": 0.5,
+          "exits": 13,
+          "returning_visits": 0,
+          "value": "",
+          "views": 26,
+          "visits": 26
+        },
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 7,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "dark",
+          "views": 7,
+          "visits": 7
+        },
+        {
+          "bounce_rate": 1,
+          "bounces": 7,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 7,
+          "exit_rate": 1,
+          "exits": 7,
+          "returning_visits": 0,
+          "value": "light",
+          "views": 7,
+          "visits": 7
+        }
+      ],
+      "source": [
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 1,
+          "bounces": 10,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 1,
+          "exits": 10,
+          "returning_visits": 0,
+          "value": "google.com",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 1,
+          "bounces": 10,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 1,
+          "exits": 10,
+          "returning_visits": 0,
+          "value": "news.ycombinator.com",
+          "views": 10,
+          "visits": 10
+        },
+        {
+          "bounce_rate": 0,
+          "bounces": 0,
+          "engaged": 0,
+          "engagement_rate": 0,
+          "entries": 10,
+          "exit_rate": 0,
+          "exits": 0,
+          "returning_visits": 0,
+          "value": "twitter.com",
+          "views": 10,
+          "visits": 10
+        }
+      ]
+    },
+    "page": "acme.example/",
+    "series": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-02",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.5,
+        "exits": 4,
+        "returning_visits": 0,
+        "views": 8,
+        "visits": 8
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-03",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.5,
+        "exits": 4,
+        "returning_visits": 0,
+        "views": 8,
+        "visits": 8
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-04",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.5,
+        "exits": 4,
+        "returning_visits": 0,
+        "views": 8,
+        "visits": 8
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-05",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.5,
+        "exits": 4,
+        "returning_visits": 0,
+        "views": 8,
+        "visits": 8
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-06",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.5,
+        "exits": 4,
+        "returning_visits": 0,
+        "views": 8,
+        "visits": 8
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "day": "2026-03-07",
+        "engaged": 0,
+        "engagement_rate": null,
+        "entries": 0,
+        "exit_rate": null,
+        "exits": 0,
+        "returning_visits": 0,
+        "views": 0,
+        "visits": 0
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "day": "2026-03-08",
+        "engaged": 0,
+        "engagement_rate": null,
+        "entries": 0,
+        "exit_rate": null,
+        "exits": 0,
+        "returning_visits": 0,
+        "views": 0,
+        "visits": 0
+      }
+    ],
+    "timing": {
+      "fcp_ms": null,
+      "lcp_ms": null,
+      "samples": 0,
+      "ttfb_ms": null
+    },
+    "totals": {
+      "bounce_rate": 0.5,
+      "bounces": 20,
+      "engaged": 0,
+      "engagement_rate": 0,
+      "entries": 40,
+      "exit_rate": 0.5,
+      "exits": 20,
+      "returning_visits": 0,
+      "views": 40,
+      "visits": 40
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "status": 200
+}

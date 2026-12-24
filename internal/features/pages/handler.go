@@ -21,11 +21,17 @@ const (
 	defaultLimit = 50
 	maxLimit     = 250
 	maxSearchLen = 200
+	maxPageLen   = 2000
+	maxValueLen  = 2000
+
+	// noValue is how a filter asks for the views nothing was recorded for.
+	noValue = "(none)"
 )
 
 // API is what the page handlers read through.
 type API interface {
 	List(ctx context.Context, q ListQuery) (Listing, error)
+	Detail(ctx context.Context, q DetailQuery) (Detail, error)
 }
 
 var _ API = (*ReadStore)(nil)
@@ -64,6 +70,56 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	span.SetAttributes(attribute.Int("pages.count", len(out.Pages)))
 	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// Detail reports one ?page of a project over ?from/?to (or ?range). Every
+// breakdown it returns is also a filter parameter, with (none) for the views
+// that have no value.
+func (h *Handler) Detail(w http.ResponseWriter, r *http.Request) {
+	q, err := detailQuery(r.URL.Query())
+	if err != nil {
+		httpx.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	q.ProjectID = r.PathValue("id")
+	q.Environment = environment.FromContext(r.Context())
+
+	ctx, span := tracing.StartSpan(r.Context(), "pages.detail", attribute.String("project.id", q.ProjectID))
+	defer span.End()
+
+	out, err := h.api.Detail(ctx, q)
+	if err != nil {
+		tracing.RecordError(span, err)
+		httpx.MapServiceError(w, err, "handlePageDetail")
+		return
+	}
+	span.SetAttributes(attribute.Int64("pages.views", out.Totals.Views))
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func detailQuery(v url.Values) (DetailQuery, error) {
+	rng, err := timerange.ParseStrict(v)
+	if err != nil {
+		return DetailQuery{}, err
+	}
+	q := DetailQuery{From: rng.From, To: rng.To, Page: v.Get("page"), Filters: map[string]string{}}
+	if q.Page == "" || len(q.Page) > maxPageLen {
+		return DetailQuery{}, errors.New("page is required")
+	}
+	for _, d := range dimensions {
+		value := v.Get(d.name)
+		if len(value) > maxValueLen {
+			return DetailQuery{}, fmt.Errorf("%s is too long", d.name)
+		}
+		switch value {
+		case "":
+		case noValue:
+			q.Filters[d.name] = ""
+		default:
+			q.Filters[d.name] = value
+		}
+	}
+	return q, nil
 }
 
 func listQuery(v url.Values) (ListQuery, error) {
