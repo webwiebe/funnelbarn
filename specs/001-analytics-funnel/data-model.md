@@ -274,7 +274,7 @@ session_id = HEX(SHA256(normalized_ip + "|" + user_agent))[:32]
 
 **Session ID validation**: A valid session ID is exactly 32 lowercase hexadecimal characters (`[0-9a-f]{32}`). Client-provided session IDs (from JS SDK localStorage) are validated against this pattern. Invalid client IDs are discarded and a server fingerprint is computed instead.
 
-**Client-side session IDs**: The JavaScript SDK stores a `funnelbarn_sid` value in `localStorage`. When present and valid, this takes precedence over the server fingerprint. The localStorage key expires after 30 minutes of inactivity (`funnelbarn_sid_exp`).
+**Client-side session IDs**: The JavaScript SDK stores a `funnelbarn_sid` value in `localStorage`. When present and valid, this takes precedence over the server fingerprint. The localStorage key expires after 30 minutes of inactivity (`funnelbarn_sid_exp`). With the SDK option `useSessionStorage` the same keys live in `sessionStorage` and the session also ends with the tab.
 
 **Privacy properties of the fingerprint**:
 1. The fingerprint is a one-way hash. The IP prefix and User-Agent cannot be recovered from the session ID.

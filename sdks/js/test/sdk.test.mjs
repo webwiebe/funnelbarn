@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FunnelBarnClient, parseTraceparent, buildTraceparent } from '../dist/esm/index.js';
 import { extractUTMs, generateUUID } from '../dist/esm/helpers.js';
 import { randomBytes, randomHex } from '../dist/esm/trace-context.js';
+import { inputMasker, CONTENTEDITABLE_SELECTOR } from '../dist/esm/recording-mask.js';
 import { splitByBudget, RECORDING_CHUNK_BUDGET_BYTES } from '../dist/esm/recording-chunks.js';
 
 // defineWritable temporarily overrides a global (e.g. window) and returns a restore fn.
@@ -33,6 +34,116 @@ beforeEach(() => {
     requests.push({ url: _url, options });
     return { ok: true, status: 202 };
   };
+});
+
+// memoryStorage is a Storage stand-in that counts nothing and fails on demand.
+function memoryStorage() {
+  const data = {};
+  return {
+    data,
+    getItem: (k) => data[k] ?? null,
+    setItem: (k, v) => { data[k] = String(v); },
+    removeItem: (k) => { delete data[k]; },
+    clear: () => { for (const k of Object.keys(data)) delete data[k]; },
+  };
+}
+
+// withSessionStorage installs a sessionStorage for one test and restores it.
+function withSessionStorage(store, fn) {
+  const restore = defineWritable(global, 'sessionStorage', store);
+  return Promise.resolve(fn()).finally(restore);
+}
+
+async function trackedSessionID(options) {
+  requests = [];
+  const client = new FunnelBarnClient({ apiKey: 'k', endpoint: 'http://localhost:8080', ...options });
+  client.track('e');
+  await client.flush();
+  return JSON.parse(requests[0].options.body).session_id;
+}
+
+describe('useSessionStorage', () => {
+  const SESSION_KEYS = ['funnelbarn_sid', 'funnelbarn_sid_exp', 'funnelbarn_sid_start'];
+
+  it('keeps the default in localStorage and leaves sessionStorage alone', async () => {
+    const tab = memoryStorage();
+    await withSessionStorage(tab, async () => {
+      const sid = await trackedSessionID({});
+      assert.ok(sid.length > 0);
+      assert.equal(global.localStorage.getItem('funnelbarn_sid'), sid);
+      assert.equal(Object.keys(tab.data).length, 0);
+    });
+  });
+
+  it('keeps the id, expiry and start time in sessionStorage and writes nothing to localStorage', async () => {
+    const tab = memoryStorage();
+    await withSessionStorage(tab, async () => {
+      const sid = await trackedSessionID({ useSessionStorage: true });
+      assert.ok(sid.length > 0);
+      assert.equal(tab.getItem('funnelbarn_sid'), sid);
+      for (const key of SESSION_KEYS) assert.notEqual(tab.getItem(key), null, key);
+      for (const key of SESSION_KEYS) assert.equal(global.localStorage.getItem(key), null, key);
+    });
+  });
+
+  it('keeps one id within a tab', async () => {
+    await withSessionStorage(memoryStorage(), async () => {
+      const first = await trackedSessionID({ useSessionStorage: true });
+      const second = await trackedSessionID({ useSessionStorage: true });
+      assert.equal(first, second);
+    });
+  });
+
+  it('starts a new session in a new tab, which has its own sessionStorage', async () => {
+    let first;
+    await withSessionStorage(memoryStorage(), async () => {
+      first = await trackedSessionID({ useSessionStorage: true });
+    });
+    await withSessionStorage(memoryStorage(), async () => {
+      const second = await trackedSessionID({ useSessionStorage: true });
+      assert.notEqual(first, second);
+    });
+  });
+
+  it('rotates after the idle window like the default mode', async () => {
+    await withSessionStorage(memoryStorage(), async () => {
+      const first = await trackedSessionID({ useSessionStorage: true, sessionTimeout: 20 });
+      await new Promise((r) => setTimeout(r, 40));
+      const second = await trackedSessionID({ useSessionStorage: true, sessionTimeout: 20 });
+      assert.notEqual(first, second);
+    });
+  });
+
+  it('removes a session an earlier version left in localStorage', async () => {
+    global.localStorage.setItem('funnelbarn_sid', 'old');
+    global.localStorage.setItem('funnelbarn_sid_exp', String(Date.now() + 60_000));
+    global.localStorage.setItem('funnelbarn_sid_start', String(Date.now()));
+    global.localStorage.setItem('unrelated', 'kept');
+    await withSessionStorage(memoryStorage(), async () => {
+      const sid = await trackedSessionID({ useSessionStorage: true });
+      assert.notEqual(sid, 'old');
+    });
+    for (const key of SESSION_KEYS) assert.equal(global.localStorage.getItem(key), null, key);
+    assert.equal(global.localStorage.getItem('unrelated'), 'kept');
+  });
+
+  it('sends no session id without sessionStorage', async () => {
+    const sid = await trackedSessionID({ useSessionStorage: true });
+    assert.ok(!sid);
+    for (const key of SESSION_KEYS) assert.equal(global.localStorage.getItem(key), null, key);
+  });
+
+  it('sends no session id, and does not throw, when the browser blocks sessionStorage', async () => {
+    const blocked = {
+      getItem: () => { throw new Error('SecurityError'); },
+      setItem: () => { throw new Error('SecurityError'); },
+      removeItem: () => { throw new Error('SecurityError'); },
+    };
+    await withSessionStorage(blocked, async () => {
+      const sid = await trackedSessionID({ useSessionStorage: true });
+      assert.ok(!sid);
+    });
+  });
 });
 
 describe('FunnelBarnClient', () => {
@@ -688,5 +799,52 @@ describe('campaign and random helpers', () => {
     assert.equal(randomBytes(8).length, 8);
     assert.match(randomHex(16), /^[0-9a-f]{32}$/);
     assert.match(generateUUID(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
+describe('recording mask (#671)', () => {
+  const field = (name) => ({ getAttribute: (a) => (a === 'name' ? name : null) });
+
+  it('masks every character of a field by default', () => {
+    const mask = inputMasker(undefined);
+    assert.equal(mask('visitor@example.org', field('mail')), '*******************');
+    assert.equal(mask('', field('mail')), '');
+  });
+
+  it('masks a field without a name', () => {
+    assert.equal(inputMasker(['coupon'])('abc', field(null)), '***');
+  });
+
+  it('shows only the fields a site names', () => {
+    const mask = inputMasker(['coupon']);
+    assert.equal(mask('SAVE10', field('coupon')), 'SAVE10');
+    assert.equal(mask('SAVE10', field('coupon2')), '******');
+    assert.equal(mask('secret', field('password')), '******');
+  });
+
+  it('selects contenteditable elements and their descendants, not contenteditable=false', () => {
+    assert.match(CONTENTEDITABLE_SELECTOR, /\[contenteditable\]:not\(\[contenteditable="false"\]\) \*/);
+  });
+
+  it('does not start recording or ask for a config when a page rules it out', async () => {
+    const calls = [];
+    const restoreWindow = defineWritable(global, 'window', {
+      location: { pathname: '/', href: 'http://x/', search: '' }, addEventListener: () => {},
+    });
+    const restoreFetch = defineWritable(global, 'fetch', async (url) => {
+      calls.push(String(url));
+      return { ok: true, status: 202, json: async () => ({ enabled: true, sample_rate: 1, rules: [] }) };
+    });
+    try {
+      const client = new FunnelBarnClient({
+        apiKey: 'k', endpoint: 'http://localhost:8080', recording: true, disableRecording: true,
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      assert.ok(!calls.some((u) => u.includes('/recording-config')), calls.join(','));
+      assert.equal(client.rrwebStop, undefined);
+    } finally {
+      restoreFetch();
+      restoreWindow();
+    }
   });
 });

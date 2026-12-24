@@ -25,7 +25,7 @@
 - **FR-011**: The system MUST link a trace ID to its recording and resolve a trace to a recording, scoped to the project. Issues: none. Tests: `internal/api/recordings_trace_test.go::TestLookupTrace_EndToEnd`, `internal/repository/recording_traces_test.go::TestRecordingTraces_LookupScopedByProject`, `internal/api/recordings_trace_test.go::TestLookupTrace_Unauthorized`.
 - **FR-012**: The system MUST return the session IDs that dropped off at a funnel step (`GET .../funnels/{fid}/steps/{step}/sessions`) and the session IDs that visited a page (`GET .../flows/sessions`). Issues: none. [inferred]
 - **FR-013**: The system MUST return the flag evaluations of a recording's session (`GET .../recordings/{rid}/flags`). Issues: none. [inferred]
-- **FR-014**: The JS SDK MUST record only when enabled (default off), mask password inputs, redact elements with the `fb-block` class, and send chunks every `recordingChunkMs` (default 10000). Issues: none. Tests: `sdks/js/test/sdk.test.mjs::recording chunk body includes buffered traces`. [inferred] for masking and the class.
+- **FR-014**: The JS SDK MUST record only when enabled (default off), mask every input, textarea and select and the text of `contenteditable` elements (a site names the fields that may show in `recordUnmaskInputs`; there is no switch that unmasks all), redact elements with the `fb-block` class, never start when the page sets `disableRecording` or `data-no-recording`, and send chunks every `recordingChunkMs` (default 10000). Issues: #671. Tests: `sdks/js/test/sdk.test.mjs::recording chunk body includes buffered traces`, `sdks/js/test/sdk.test.mjs::recording mask (#671)`, `e2e/sdk-recording-masking.spec.ts`. [inferred] for the `fb-block` class.
 - **FR-015**: The dashboard MUST show a Sessions page at `/sessions/:projectId` with a replay player, reachable from the navigation, from a funnel step and from a flow page. Issues: none. [inferred]
 - **FR-016**: The system MUST store a recording's `page_url` as origin and path plus `utm_*` parameters, with the query and fragment otherwise dropped, for every project (iambarn#489). Issues: iambarn#489. Tests: `internal/enrich/page_url_test.go::TestRecordingPageURL`, `internal/service/recordings_test.go::TestRecordingService_IngestChunk_RedactsSensitiveURLParams`.
 - **FR-017**: `funnelbarn recordings check-inputs --id <id>` MUST report, per input type, how many fields and typed values of a stored recording are blocked, masked, empty or readable, and MUST print no field value. With `--contains <text>` (repeatable) it also reports, in order, whether each text appears anywhere in the stored chunks as yes or no, without echoing it. It opens the database read-only. Issues: iambarn#489. Tests: `internal/service/recordings_inputs_test.go`, `cmd/funnelbarn/recordings_inputs_test.go`.
@@ -55,7 +55,7 @@ Add opt-in session recording to FunnelBarn using **rrweb** for DOM capture and *
 
 1. **Opt-in, not opt-out**: Recording is disabled unless `record: true` is explicitly passed to SDK init. Sites that only want analytics remain unaffected by the bundle size increase.
 
-2. **Privacy by default**: Password fields are masked in all recordings. Any element with the CSS class `fb-block` is redacted. No other defaults are changed without explicit configuration.
+2. **Privacy by default**: Every form field is masked in all recordings, and so is the text of `contenteditable` elements; a site opts a field out by name. Any element with the CSS class `fb-block` is redacted. A page can rule recording out with `disableRecording` or `data-no-recording`, which no server setting overrides. SDK 1.1.0 and earlier masked only password fields.
 
 3. **Cheap storage, not DB bloat**: rrweb event chunks are gzip-compressed and stored in Cloudflare R2. SQLite stores only metadata (recording ID, session ID, chunk count, duration). At ~200KB per session compressed, 10,000 sessions/month = ~2GB in R2.
 
@@ -137,7 +137,7 @@ The SDK emits no custom rrweb event for a flag evaluation. The replay player rea
 
 ### Privacy
 
-- `maskInputOptions: { password: true }`, password fields replaced with `***`
+- `maskAllInputs: true` with a `maskInputFn` that shows only the fields named in `recordUnmaskInputs`, and a `maskTextSelector` for `contenteditable` elements (before SDK 1.2.0: `maskInputOptions: { password: true }`)
 - `blockClass: 'fb-block'`, any element with this class is fully redacted from the recording
 - No cookies set; uses existing session ID from localStorage
 

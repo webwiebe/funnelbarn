@@ -1,0 +1,88 @@
+import { test, expect, type Page } from '@playwright/test'
+
+/**
+ * What a session recording may hold of what a visitor types (#671).
+ *
+ * The page is a fixture the test serves itself from the environment's origin, so
+ * the deployed /sdk.js runs for real in a real browser. The recording config and
+ * the chunk endpoint are answered in the browser: nothing is stored on the
+ * server and no real visitor is involved.
+ */
+
+const FIXTURE_PATH = '/__sdk-recording-fixture'
+const TYPED = ['SecretNameXyz', 'visitor@example.org', 'PrivateMessageQrs', 'EditableTextWvu']
+
+const FIELDS = `
+  <input id="name" type="text" name="fullname">
+  <input id="mail" type="email" name="mail">
+  <input id="coupon" type="text" name="coupon">
+  <textarea id="msg" name="msg"></textarea>
+  <div id="editable" contenteditable="true">start</div>`
+
+async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; configFetches: () => number }> {
+  const chunks: string[] = []
+  let configFetches = 0
+  await page.route(`**${FIXTURE_PATH}`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: `<html><body>${head}${FIELDS}</body></html>` }),
+  )
+  await page.route('**/api/v1/recording-config', (route) => {
+    configFetches++
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":true,"sample_rate":1,"rules":[]}' })
+  })
+  await page.route('**/api/v1/recordings/chunk', (route) => {
+    chunks.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
+  })
+  await page.route('**/api/v1/events', (route) => route.fulfill({ status: 202, contentType: 'application/json', body: '{}' }))
+  return { chunks, configFetches: () => configFetches }
+}
+
+async function typeIntoFields(page: Page) {
+  await page.click('#name')
+  await page.keyboard.type(TYPED[0])
+  await page.click('#mail')
+  await page.keyboard.type(TYPED[1])
+  await page.click('#msg')
+  await page.keyboard.type(TYPED[2])
+  await page.click('#editable')
+  await page.keyboard.type(TYPED[3])
+  await page.click('#coupon')
+  await page.keyboard.type('SAVE10')
+}
+
+test('a recording holds none of the typed values, except for a field the site names', async ({ page }) => {
+  const seen = await serveFixture(page)
+  await page.goto(FIXTURE_PATH)
+  await page.addScriptTag({ url: '/sdk.js' })
+  await page.evaluate(() => {
+    const sdk = (window as unknown as { funnelbarn: { init: (o: object) => void } }).funnelbarn
+    sdk.init({
+      apiKey: 'e2e-not-a-key', endpoint: location.origin, flushInterval: 200,
+      recording: true, recordingChunkMs: 300, recordUnmaskInputs: ['coupon'],
+    })
+  })
+  await expect.poll(() => seen.chunks.length, { timeout: 10000 }).toBeGreaterThan(0)
+
+  await typeIntoFields(page)
+  const before = seen.chunks.length
+  await expect.poll(() => seen.chunks.length, { timeout: 10000 }).toBeGreaterThan(before)
+
+  const recorded = seen.chunks.join('\n')
+  for (const value of TYPED) {
+    expect(recorded.includes(value), `${value} must not appear in a recording chunk`).toBe(false)
+  }
+  expect(recorded.includes('"textContent":"start"'), 'contenteditable text must be masked').toBe(false)
+  expect(recorded.includes('SAVE10'), 'a field the site names stays readable').toBe(true)
+})
+
+test('a page that rules recording out records nothing, whatever the server says', async ({ page }) => {
+  const seen = await serveFixture(
+    page,
+    '<script src="/sdk.js" data-api-key="e2e-not-a-key" data-recording="true" data-no-recording></script>',
+  )
+  await page.goto(FIXTURE_PATH)
+  await typeIntoFields(page)
+  await page.waitForTimeout(2000)
+  expect(seen.configFetches()).toBe(0)
+  expect(seen.chunks).toHaveLength(0)
+})

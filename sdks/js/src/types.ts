@@ -31,8 +31,30 @@ export interface FunnelBarnOptions {
    * heartbeat — so without this a single session ID can run for months.
    */
   sessionMaxAge?: number;
+  /**
+   * Keep the session ID, its expiry and its start time in sessionStorage
+   * instead of localStorage (default: false). The session then ends with the
+   * tab, as well as after the idle timeout or max age, and a new tab counts as
+   * a new session. With this on nothing about the session is written to
+   * localStorage, and one left there by an earlier version is removed.
+   */
+  useSessionStorage?: boolean;
   /** Enable session recording by default (default: false). Server config can override. */
   recording?: boolean;
+  /**
+   * Rule recording out on this page (default: false). The client never starts
+   * a recording, whatever `recording` says and whatever the server's recording
+   * config returns, so no server setting can switch it on. On the script tag:
+   * `data-no-recording`.
+   */
+  disableRecording?: boolean;
+  /**
+   * Names of form fields (the `name` attribute) a recording may show readable.
+   * Every other input, textarea and select is masked, and so is the text of a
+   * contenteditable element. A site opts a field out here by name; there is no
+   * way to switch masking off for all fields.
+   */
+  recordUnmaskInputs?: string[];
   /** Recording chunk flush interval in ms (default: 10000) */
   recordingChunkMs?: number;
   /** URL path patterns to always capture (checked before server rules) */

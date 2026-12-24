@@ -41,7 +41,8 @@ if (typeof document !== "undefined") {
       const projectName = script.getAttribute("data-project-name") ?? undefined;
       const environment = script.getAttribute("data-environment") ?? undefined;
       const recording = script.getAttribute("data-recording") === "true";
-      init({ apiKey, endpoint, projectName, environment, recording });
+      const disableRecording = script.hasAttribute("data-no-recording") && script.getAttribute("data-no-recording") !== "false";
+      init({ apiKey, endpoint, projectName, environment, recording, disableRecording });
       page();
     }
   }

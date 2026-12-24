@@ -5,7 +5,7 @@ Browser + Node.js SDK for [FunnelBarn](https://github.com/wiebe-xyz/funnelbarn) 
 ## Installation
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.1.0/funnelbarn-js-1.1.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -71,6 +71,40 @@ await analytics.flush();
 | `flushInterval` | `number` | `5000` | Flush interval in ms |
 | `sessionTimeout` | `number` | `1800000` | Session idle timeout in ms |
 | `sessionMaxAge` | `number` | `86400000` | Hard cap on session lifetime in ms, regardless of activity |
+| `disableRecording` | `boolean` | `false` | Rule recording out on this page, whatever the server config says. Script tag: `data-no-recording` |
+| `recordUnmaskInputs` | `string[]` | `[]` | Field names a recording may show readable; every other input is masked |
+| `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab (see below) |
+
+#### Recording and typed text
+
+A session recording masks every input, textarea and select (one asterisk per
+character) and the text of `contenteditable` elements. Name the fields a
+recording may show with `recordUnmaskInputs: ['coupon']`. Set
+`disableRecording: true`, or add `data-no-recording` to the script tag, to rule
+recording out on a page: it never starts, whatever the server config says.
+Version 1.1.0 and earlier masked only password fields.
+
+#### Sessions that end with the tab
+
+By default the session ID lives in `localStorage`: every tab of the site shares
+it, and it lasts until the idle timeout or the max age. Set
+`useSessionStorage: true` to keep the ID, its expiry and its start time in
+`sessionStorage` instead:
+
+```ts
+new FunnelBarnClient({ apiKey, endpoint, useSessionStorage: true })
+```
+
+The session then ends when the tab closes, and after the idle timeout or max
+age as before. Nothing about the session is written to `localStorage`, and a
+session an earlier version left there is removed. Without `sessionStorage`, or
+when the browser blocks it, events carry no session ID, as they do today without
+`localStorage`.
+
+A new tab counts as a new session. Reports that depend on a session spanning
+tabs change: a visitor who opens a second tab is no longer "Returning" within
+that visit, and a funnel whose steps happen in different tabs does not connect
+them.
 
 ### `analytics.page(properties?)`
 
