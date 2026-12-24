@@ -1,0 +1,172 @@
+{
+  "body": {
+    "bouncing": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 20,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 40,
+        "exit_rate": 0.5,
+        "exits": 20,
+        "page": "acme.example/",
+        "returning_visits": 0,
+        "views": 40,
+        "visits": 40
+      }
+    ],
+    "busiest": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 20,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 40,
+        "exit_rate": 0.5,
+        "exits": 20,
+        "page": "acme.example/",
+        "returning_visits": 0,
+        "views": 40,
+        "visits": 40
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 0,
+        "exit_rate": 1,
+        "exits": 20,
+        "page": "acme.example/pricing",
+        "returning_visits": 0,
+        "views": 20,
+        "visits": 20
+      }
+    ],
+    "series": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-02",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.6666666666666666,
+        "exits": 8,
+        "returning_visits": 0,
+        "views": 12,
+        "visits": 12
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-03",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.6666666666666666,
+        "exits": 8,
+        "returning_visits": 0,
+        "views": 12,
+        "visits": 12
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-04",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.6666666666666666,
+        "exits": 8,
+        "returning_visits": 0,
+        "views": 12,
+        "visits": 12
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-05",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.6666666666666666,
+        "exits": 8,
+        "returning_visits": 0,
+        "views": 12,
+        "visits": 12
+      },
+      {
+        "bounce_rate": 0.5,
+        "bounces": 4,
+        "day": "2026-03-06",
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 8,
+        "exit_rate": 0.6666666666666666,
+        "exits": 8,
+        "returning_visits": 0,
+        "views": 12,
+        "visits": 12
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "day": "2026-03-07",
+        "engaged": 0,
+        "engagement_rate": null,
+        "entries": 0,
+        "exit_rate": null,
+        "exits": 0,
+        "returning_visits": 0,
+        "views": 0,
+        "visits": 0
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "day": "2026-03-08",
+        "engaged": 0,
+        "engagement_rate": null,
+        "entries": 0,
+        "exit_rate": null,
+        "exits": 0,
+        "returning_visits": 0,
+        "views": 0,
+        "visits": 0
+      }
+    ],
+    "unengaging": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 20,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 40,
+        "exit_rate": 0.5,
+        "exits": 20,
+        "page": "acme.example/",
+        "returning_visits": 0,
+        "views": 40,
+        "visits": 40
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 0,
+        "exit_rate": 1,
+        "exits": 20,
+        "page": "acme.example/pricing",
+        "returning_visits": 0,
+        "views": 20,
+        "visits": 20
+      }
+    ]
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "status": 200
+}

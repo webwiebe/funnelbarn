@@ -32,6 +32,7 @@ const (
 type API interface {
 	List(ctx context.Context, q ListQuery) (Listing, error)
 	Detail(ctx context.Context, q DetailQuery) (Detail, error)
+	Overview(ctx context.Context, q ListQuery) (Overview, error)
 }
 
 var _ API = (*ReadStore)(nil)
@@ -69,6 +70,28 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	span.SetAttributes(attribute.Int("pages.count", len(out.Pages)))
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// Overview reports the pages at a glance under the list's ?range, ?device and ?q.
+func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
+	q, err := listQuery(r.URL.Query())
+	if err != nil {
+		httpx.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	q.ProjectID = r.PathValue("id")
+	q.Environment = environment.FromContext(r.Context())
+
+	ctx, span := tracing.StartSpan(r.Context(), "pages.overview", attribute.String("project.id", q.ProjectID))
+	defer span.End()
+
+	out, err := h.api.Overview(ctx, q)
+	if err != nil {
+		tracing.RecordError(span, err)
+		httpx.MapServiceError(w, err, "handlePagesOverview")
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 

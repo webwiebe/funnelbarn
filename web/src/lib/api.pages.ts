@@ -79,3 +79,20 @@ export interface PageDetailParams {
 
 export const getPageDetail = (projectId: string, { filters, ...params }: PageDetailParams) =>
   request<PageDetailData>(withQuery(`/api/v1/projects/${projectId}/pages/detail`, { ...params, ...filters }))
+
+export interface PageOverviewData {
+  series: DayCounts[]
+  busiest: PageRow[]
+  bouncing: PageRow[]
+  unengaging: PageRow[]
+}
+
+export interface PageOverviewParams {
+  range: string
+  environment: string
+  device: string
+  q: string
+}
+
+export const getPageOverview = (projectId: string, params: PageOverviewParams) =>
+  request<PageOverviewData>(withQuery(`/api/v1/projects/${projectId}/pages/overview`, { ...params }))

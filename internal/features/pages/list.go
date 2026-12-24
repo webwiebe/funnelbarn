@@ -95,7 +95,7 @@ func (s *ReadStore) List(ctx context.Context, q ListQuery) (Listing, error) {
 		direction = "ASC"
 	}
 	where, args := q.filter()
-	out := Listing{Pages: []Row{}, Limit: q.Limit, Offset: q.Offset}
+	out := Listing{Limit: q.Limit, Offset: q.Offset}
 
 	summary := `SELECT COUNT(DISTINCT page), ` + countColumns + ` FROM page_daily` + where
 	if err := s.rdb.QueryRowContext(ctx, summary, args...).Scan(append([]any{&out.Total}, out.Totals.dest()...)...); err != nil {
@@ -103,24 +103,14 @@ func (s *ReadStore) List(ctx context.Context, q ListQuery) (Listing, error) {
 	}
 
 	// A rate with nothing to divide by sorts last in both directions.
-	rows, err := s.rdb.QueryContext(ctx,
+	pages, err := s.rows(ctx,
 		`SELECT page, `+countColumns+` FROM page_daily`+where+
 			` GROUP BY page ORDER BY (`+column+`) IS NULL, `+column+` `+direction+`, page LIMIT ? OFFSET ?`,
 		append(args, q.Limit, q.Offset)...)
 	if err != nil {
 		return Listing{}, fmt.Errorf("list pages: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var r Row
-		if err := rows.Scan(append([]any{&r.Page}, r.dest()...)...); err != nil {
-			return Listing{}, fmt.Errorf("list pages: %w", err)
-		}
-		out.Pages = append(out.Pages, r)
-	}
-	if err := rows.Err(); err != nil {
-		return Listing{}, fmt.Errorf("list pages: %w", err)
-	}
+	out.Pages = pages
 	return out, nil
 }
 

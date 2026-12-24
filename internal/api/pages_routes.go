@@ -23,6 +23,8 @@ func (s *Server) registerPageRoutes() {
 	}
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages",
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handleListPages", s.pages.List)))
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/overview",
+		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handlePagesOverview", s.pages.Overview)))
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/detail",
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handlePageDetail", s.pages.Detail)))
 }
