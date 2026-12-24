@@ -283,7 +283,7 @@ const (
 		WHERE project_id = ? AND session_id = ? AND occurred_at > ? ORDER BY occurred_at, id LIMIT 1`
 	followUpsOfView = `SELECT ` + eventColumns + ` FROM events INDEXED BY idx_events_session
 		WHERE session_id = ? AND project_id = ? AND rowid < ? AND occurred_at >= ?
-		AND name IN ('page_engaged', 'web_vitals')`
+		AND name IN ('page_engaged', 'web_vitals', 'click_out', 'form_start', 'form_submit')`
 	earlierByUser = `SELECT EXISTS (SELECT 1 FROM page_visits
 		WHERE project_id = ? AND user_id_hash = ? AND user_id_hash <> '' AND session_id <> ? AND occurred_at < ?)`
 	earlierByAddress = `SELECT EXISTS (SELECT 1 FROM sessions

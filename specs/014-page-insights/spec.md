@@ -88,7 +88,6 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 |---|---|
 | Route changes (FR-051) and a lasting visitor id (FR-052) are not built. | A single-page site counts a route change only when it calls `page()`; a visitor whose address changes counts as new. |
 | Scroll depth, time on screen and click-outs are not in the daily totals. | The page list cannot be sorted on them. |
-| An activity report stored before its page view is dropped. | A view left within the time it takes to send the view can show no activity. |
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The page list shows returning visits per page and no visitor count; the page screen has the count. | Pages cannot be sorted on visitors. |
 | A visitor list reads every matching view on request. | It slows with the number of views in the period. |

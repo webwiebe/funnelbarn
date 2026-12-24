@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Two pods hand events over in turn, so a session's events can be stored in
@@ -43,4 +44,24 @@ func TestAViewStoredBetweenTwoOthers(t *testing.T) {
 	assert.False(t, entry || exit)
 	assert.Equal(t, totals{views: 1, visits: 1, entries: 1}, f.totals("site.test/"))
 	assert.Equal(t, totals{views: 1, visits: 1, exits: 1}, f.totals("site.test/c"))
+}
+
+func TestActivityStoredBeforeItsView(t *testing.T) {
+	f := newFixture(t)
+	f.send(hit{
+		session: "s1", name: "web_vitals", url: "https://site.test/", view: "v1", second: 11,
+		props: `{"scroll_depth":80,"visible_ms":4000}`,
+	})
+	f.send(hit{
+		session: "s1", name: "click_out", url: "https://site.test/", view: "v1", second: 12,
+		props: `{"destination":"https://other.test/x"}`,
+	})
+	f.index()
+	view := f.send(hit{session: "s1", url: "https://site.test/", view: "v1", second: 10})
+	f.index()
+
+	var depth, visible, actions int
+	f.visit(view, "scroll_depth, visible_ms", &depth, &visible)
+	require.NoError(t, f.store.DB().QueryRow(`SELECT COUNT(*) FROM page_actions`).Scan(&actions))
+	assert.Equal(t, []int{80, 4000, 1}, []int{depth, visible, actions})
 }
