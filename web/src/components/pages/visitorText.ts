@@ -35,7 +35,7 @@ function leftDetail(p: Record<string, unknown>): string {
 const BUILT_IN: Record<string, { label: string; about?: string }> = {
   page_view: { label: 'Viewed' },
   page_engaged: { label: 'Engaged' },
-  click_out: { label: 'Clicked out to', about: 'destination' },
+  click_out: { label: 'Clicked a link out on', about: 'destination' },
   form_start: { label: 'Started a form', about: 'form' },
   form_submit: { label: 'Sent a form', about: 'form' },
 }
