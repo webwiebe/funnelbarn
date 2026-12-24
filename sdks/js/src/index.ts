@@ -16,7 +16,7 @@ import {
   normaliseEndpoint, shouldRecordPath, withoutQuery,
 } from "./helpers.js";
 import { clearRecordingState, resumeRecordingState, saveRecordingState } from "./recording-state.js";
-import { CONTENTEDITABLE_SELECTOR, inputMasker, withoutQueryInEvent } from "./recording-mask.js";
+import { maskOptions, withoutQueryInEvent } from "./recording-mask.js";
 import { installTraceCapture } from "./trace-capture.js";
 import { postJSON } from "./http-fallback.js";
 import { EngagementTracker } from "./engagement.js";
@@ -220,8 +220,8 @@ export class FunnelBarnClient {
   private enqueue(payload: EventPayload): void {
     if (this.environment) payload.environment = this.environment;
     // The utm_* fields were read from the full address before it got here.
-    payload.url = this.address(payload.url);
-    payload.referrer = this.address(payload.referrer);
+    payload.url = withoutQuery(payload.url, this.stripQuery);
+    payload.referrer = withoutQuery(payload.referrer, this.stripQuery);
     this.queue.push(payload);
   }
 
@@ -328,7 +328,7 @@ export class FunnelBarnClient {
 
     this.rrwebStop = record({
       emit: (event) => {
-        this.rrwebBuffer.push(this.stripQuery ? withoutQueryInEvent(event) : event);
+        this.rrwebBuffer.push(withoutQueryInEvent(event, this.stripQuery));
         // The full snapshot (type 2) is the one event the player can't replay
         // without. Flush it immediately via a normal fetch (no keepalive size
         // cap) so short visits — ones that never reach the periodic tick or
@@ -338,11 +338,7 @@ export class FunnelBarnClient {
           this.flushRecordingChunk().catch(() => {});
         }
       },
-      // Mask every field by default; a site names the ones that may show.
-      maskAllInputs: true,
-      maskInputFn: inputMasker(this.recordingOptions.recordUnmaskInputs),
-      // Text typed into a contenteditable element is page text, not a field.
-      maskTextSelector: CONTENTEDITABLE_SELECTOR,
+      ...maskOptions(this.recordingOptions.recordUnmaskInputs),
       blockClass: 'fb-block',
     });
     const interval = chunkMs ?? 10_000;
@@ -442,18 +438,13 @@ export class FunnelBarnClient {
 
   // recordTrace buffers a trace link, but only while a recording is active and
   // capped so a chatty page can't grow the buffer without bound.
-  // address is what the client sends for a page, referrer or request address.
-  private address(address: string | undefined): string | undefined {
-    return this.stripQuery ? withoutQuery(address) : address;
-  }
-
   private recordTrace(traceId: string, spanId: string, url: string): void {
     if (!this.rrwebStop) return;
     if (this.traceBuffer.length >= 500) return;
     this.traceBuffer.push({
       trace_id: traceId,
       span_id: spanId || undefined,
-      url: this.address(url) || undefined,
+      url: withoutQuery(url, this.stripQuery) || undefined,
       occurred_at: new Date().toISOString(),
     });
   }
@@ -487,7 +478,7 @@ export class FunnelBarnClient {
         events: chunk,
         started_at: this.recordingStartedAt,
         duration_ms: Date.now() - this.recordingStartMs,
-        page_url: typeof window !== 'undefined' ? this.address(window.location.href) : undefined,
+        page_url: typeof window !== 'undefined' ? withoutQuery(window.location.href, this.stripQuery) : undefined,
         traces: g === 0 && traces.length ? traces : undefined,
       }),
       // keepalive has a 64 KB body limit per the Fetch spec — rrweb full

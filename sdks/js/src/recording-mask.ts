@@ -27,8 +27,20 @@ const RRWEB_META_EVENT = 4;
  * Returns the rrweb event with the page address of a Meta event cut at the
  * query string. Other events pass through untouched.
  */
-export function withoutQueryInEvent(event: unknown): unknown {
+export function withoutQueryInEvent(event: unknown, strip = true): unknown {
   const e = event as { type?: number; data?: { href?: unknown } };
-  if (e?.type !== RRWEB_META_EVENT || typeof e.data?.href !== "string") return event;
+  if (!strip || e?.type !== RRWEB_META_EVENT || typeof e.data?.href !== "string") return event;
   return { ...e, data: { ...e.data, href: withoutQuery(e.data.href) } };
+}
+
+/**
+ * The rrweb options that mask what a visitor types: every field by default,
+ * the ones a site names excepted, and the text of contenteditable elements.
+ */
+export function maskOptions(unmask: string[] | undefined) {
+  return {
+    maskAllInputs: true,
+    maskInputFn: inputMasker(unmask),
+    maskTextSelector: CONTENTEDITABLE_SELECTOR,
+  };
 }
