@@ -42,8 +42,9 @@ async function signIn(page: Page) {
 }
 
 /**
- * A desktop visitor reads the home page and goes on to pricing, then comes back
- * to pricing later. A phone visitor lands on pricing and leaves.
+ * A desktop visitor reads the home page, goes on to pricing, scrolls down and
+ * clicks a link to another site, then comes back to pricing later. A phone
+ * visitor lands on pricing and leaves.
  */
 async function sendSessions(page: Page, key: string) {
   const first = randomBytes(16).toString('hex')
@@ -53,6 +54,14 @@ async function sendSessions(page: Page, key: string) {
     { session: first, ua: DESKTOP, minutesAgo: 10, name: 'page_view', path: '/', referrer: 'https://news.example/item' },
     { session: first, ua: DESKTOP, minutesAgo: 9, name: 'page_engaged', path: '/' },
     { session: first, ua: DESKTOP, minutesAgo: 8, name: 'page_view', path: '/pricing' },
+    {
+      session: first, ua: DESKTOP, minutesAgo: 7.5, name: 'web_vitals', path: '/pricing',
+      properties: { scroll_depth: 80, visible_ms: 4000, clicks: 2 },
+    },
+    {
+      session: first, ua: DESKTOP, minutesAgo: 7, name: 'click_out', path: '/pricing',
+      properties: { destination: 'https://other.test/x' },
+    },
     { session: phone, ua: PHONE, minutesAgo: 6, name: 'page_view', path: '/pricing' },
     { session: again, ua: DESKTOP, minutesAgo: 3, name: 'page_view', path: '/pricing' },
   ]
@@ -63,6 +72,7 @@ async function sendSessions(page: Page, key: string) {
         name: e.name,
         url: `https://${HOST}${e.path}`,
         referrer: e.referrer ?? '',
+        properties: e.properties ?? {},
         session_id: e.session,
         environment: 'production',
         timestamp: new Date(Date.now() - e.minutesAgo * 60_000).toISOString(),
@@ -107,6 +117,21 @@ test('the page list, a page and its visitors show what was sent', async ({ page 
     expect(row('/')).toMatchObject({ views: 1, entries: 1, engaged: 1, bounces: 0, exits: 0 })
     expect(row('/pricing')).toMatchObject({ views: 3, visits: 3, entries: 2, exits: 3, bounces: 2, returning_visits: 1 })
 
+    const detail = async () => {
+      const url = `/api/v1/projects/${projectId}/pages/detail?page=${encodeURIComponent(`${HOST}/pricing`)}`
+      return (await page.request.get(url)).json()
+    }
+    await expect
+      .poll(async () => {
+        const body = await detail()
+        return [body.activity?.samples ?? 0, body.actions?.click_out?.length ?? 0]
+      }, { timeout: 60_000, intervals: [2000] })
+      .toEqual([1, 1])
+    expect(await detail()).toMatchObject({
+      activity: { visible_ms: 4000, clicks_per_view: 2, scroll_reach: [1, 1, 1, 0] },
+      actions: { click_out: [{ value: 'https://other.test/x', count: 1, views: 1 }] },
+    })
+
     await page.goto(`/pages/${projectId}`)
     const pages = page.getByRole('table', { name: 'Pages' })
     await expect(pages.getByRole('link', { name: '/pricing', exact: true })).toBeVisible({ timeout: 15000 })
@@ -118,6 +143,8 @@ test('the page list, a page and its visitors show what was sent', async ({ page 
     const visitors = page.getByRole('region', { name: 'Visitors' })
     await expect(visitors.getByText('1 came more than once.')).toBeVisible({ timeout: 15000 })
     await expect(visitors.getByRole('row')).toHaveCount(3)
+    await expect(page.getByRole('region', { name: 'Clicked out to' })).toContainText('https://other.test/x')
+    await expect(page.getByRole('region', { name: 'Scroll depth' })).toBeVisible()
     await shot(page, 'page-detail')
 
     await visitors.getByRole('link').first().click()
