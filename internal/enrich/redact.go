@@ -12,14 +12,23 @@ import (
 const RedactedValue = "redacted"
 
 // exactSensitiveParams are parameter names whose values are dropped as a whole
-// word. code, state and invite are too short to match as substrings: "zipcode"
-// or "statement" are ordinary parameters.
+// word. They are too short to match as substrings: "zipcode", "statement" or
+// "author" are ordinary parameters. t is the token in mail links (#676).
 var exactSensitiveParams = map[string]bool{
+	"t":         true,
 	"token":     true,
 	"code":      true,
 	"user_code": true,
 	"state":     true,
 	"invite":    true,
+	"key":       true,
+	"api_key":   true,
+	"apikey":    true,
+	"auth":      true,
+	"jwt":       true,
+	"otp":       true,
+	"sig":       true,
+	"signature": true,
 }
 
 // sensitiveParamParts are substrings that mark a parameter name sensitive
@@ -150,6 +159,12 @@ func looksLikeURL(s string) bool {
 var sensitiveMarkers = [][]byte{
 	[]byte("token"), []byte("secret"), []byte("password"),
 	[]byte("code="), []byte("state="), []byte("invite="),
+	// "key=" also covers api_key= and apikey=.
+	[]byte("key="), []byte("auth="), []byte("jwt="), []byte("otp="),
+	[]byte("sig="), []byte("signature="),
+	// "t=" alone is the tail of too many words, so it is matched with its
+	// separator, also as Go's JSON encoder escapes "&".
+	[]byte("?t="), []byte("&t="), []byte("#t="), []byte("\\u0026t="),
 }
 
 // RedactURLsInJSON redacts every URL-shaped string value in a JSON document,
