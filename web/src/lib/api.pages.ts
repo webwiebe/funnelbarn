@@ -60,10 +60,29 @@ export interface ValueCounts extends PageCounts {
   value: string
 }
 
+/** What visitors did on the views that reported it. */
+export interface PageActivityData {
+  samples: number
+  /** The middle value. */
+  visible_ms: number | null
+  clicks_per_view: number | null
+  scroll_samples: number
+  /** Views that saw at least 25, 50, 75 and 100 percent of the page. */
+  scroll_reach: number[]
+}
+
+export interface ActionCount {
+  value: string
+  count: number
+  views: number
+}
+
 export interface PageDetailData {
   page: string
   totals: PageCounts
   timing: Timing
+  activity: PageActivityData
+  actions: Record<'click_out' | 'form_start' | 'form_submit', ActionCount[]>
   series: DayCounts[]
   breakdowns: Record<string, ValueCounts[]>
 }

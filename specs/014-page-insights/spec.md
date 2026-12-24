@@ -62,7 +62,8 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ### More signals (slice 6, SDK)
 
-- **FR-050**: The browser SDK records how far the page was scrolled, how long it was visible, interaction count, click-out destinations and form use, each switchable off, none holding typed text.
+- **FR-050**: From JS SDK 1.7.0 the browser reports how far a view was scrolled, how long it was visible and how often it was clicked on the view's `web_vitals` event, a `click_out` event for a link to another host, and `form_start` and `form_submit` for forms. Each of the three groups can be switched off, and none holds typed text. A page view is sent at once.
+- **FR-053**: The writer MUST keep the furthest a view got over every report of it, and one row per click-out or form event of a view. The page screen MUST show the middle time on screen, clicks per view, the share of views that reached each quarter of the page, the destinations clicked and the forms started and sent, under the screen's filters, in tables that sort and page. The visit timeline shows the same in words.
 - **FR-052**: A site MAY switch on a lasting visitor id in the browser, which recognises a returning visitor across address changes.
 - **FR-051**: Route changes of single-page sites count as views when the site opts in, so sites that call `page()` themselves do not count twice.
 
@@ -72,19 +73,21 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ## Tests
 
-- FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); events stored out of order (`order_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
+- FR-001 to FR-005: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); events stored out of order (`order_test.go`); a step waits for another writer and a failed step is read again (`lock_test.go`, `retry_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
 - FR-040 to FR-042: `internal/features/pages/recordings_test.go`, the `pages_a_recordings` golden case, `web/src/pages/PageDetail.test.tsx`.
 - FR-045 to FR-047: `internal/features/pages/visitors_test.go`, the `pages_a_visitor*` golden cases, `web/src/pages/Visitors.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - The list, a page and its visitors on a deployed environment: `e2e/pages.spec.ts`. The stored address without a geo database: `internal/ingest/pipeline/persist_test.go`.
+- FR-050, FR-053: `sdks/js/test/activity.test.mjs`, `internal/features/pages/detail_test.go`, `web/src/pages/PageDetail.test.tsx`, `web/src/components/pages/visitorText.test.ts`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| The browser signals of FR-050 to FR-052 are not built. | Scroll depth, visible time, click-outs and form use are not shown (#689). |
+| Route changes (FR-051) and a lasting visitor id (FR-052) are not built. | A single-page site counts a route change only when it calls `page()`; a visitor whose address changes counts as new. |
+| Scroll depth, time on screen and click-outs are not in the daily totals. | The page list cannot be sorted on them. |
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The page list shows returning visits per page and no visitor count; the page screen has the count. | Pages cannot be sorted on visitors. |
 | A visitor list reads every matching view on request. | It slows with the number of views in the period. |

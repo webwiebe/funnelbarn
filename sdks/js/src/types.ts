@@ -65,6 +65,22 @@ export interface FunnelBarnOptions {
    */
   disableSessionSignals?: boolean;
   /**
+   * Leave page activity out (default: false): no scroll depth, visible time or
+   * click count. On the script tag: `data-no-activity`.
+   */
+  disableActivity?: boolean;
+  /**
+   * Do not report links that lead off the site (default: false). On the script
+   * tag: `data-no-click-outs`.
+   */
+  disableClickOuts?: boolean;
+  /**
+   * Do not report that a form was started or submitted (default: false). What
+   * is typed is never read either way. On the script tag:
+   * `data-no-form-tracking`.
+   */
+  disableFormTracking?: boolean;
+  /**
    * Names of form fields (the `name` attribute) a recording may show readable.
    * Every other input, textarea and select is masked, and so is the text of a
    * contenteditable element. A site opts a field out here by name; there is no

@@ -138,6 +138,9 @@ How it behaves:
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page, whatever the server config says. Script tag: `data-no-recording` |
 | `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
 | `disableSessionSignals` | `boolean` | `false` | Send no device or preference details with page views. Script tag: `data-no-session-signals` |
+| `disableActivity` | `boolean` | `false` | Send no scroll depth, visible time or click count. Script tag: `data-no-activity` |
+| `disableClickOuts` | `boolean` | `false` | Do not report links that lead off the site. Script tag: `data-no-click-outs` |
+| `disableFormTracking` | `boolean` | `false` | Do not report that a form was started or submitted. Script tag: `data-no-form-tracking` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names a recording may show readable; every other input is masked |
 | `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab (see below) |
 
@@ -156,6 +159,13 @@ The first page view of a load carries the screen size, pixel ratio, touch, CPU
 core count, dark mode, reduced motion and time zone. Set
 `disableSessionSignals: true`, or add `data-no-session-signals` to the script
 tag, to send none of them. Web vitals are still sent.
+
+#### Page activity
+
+From 1.7.0 the `web_vitals` event of a view carries scroll depth, visible time
+and the number of clicks. Links to another host send `click_out`, and forms
+send `form_start` and `form_submit`. Nothing typed is read. Each of the three
+has its own switch above.
 
 #### Addresses without the query string
 

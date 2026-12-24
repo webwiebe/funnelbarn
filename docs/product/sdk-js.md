@@ -28,7 +28,7 @@ The SDK auto-initialises from `data-api-key`, infers the endpoint from the scrip
 ### npm / yarn / pnpm
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.6.0/funnelbarn-js-1.6.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.7.0/funnelbarn-js-1.7.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -69,6 +69,9 @@ analytics.page();
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page: it never starts, whatever the server config says. Script tag: `data-no-recording` |
 | `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
 | `disableSessionSignals` | `boolean` | `false` | Send no device or preference details with page views (see below). Script tag: `data-no-session-signals` |
+| `disableActivity` | `boolean` | `false` | Send no scroll depth, visible time or click count. Script tag: `data-no-activity` |
+| `disableClickOuts` | `boolean` | `false` | Do not report links that lead off the site. Script tag: `data-no-click-outs` |
+| `disableFormTracking` | `boolean` | `false` | Do not report that a form was started or submitted. Script tag: `data-no-form-tracking` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names (`name` attribute) a recording may show readable; every other field stays masked |
 | `recordInclude` | `string[]` | — | URL path glob patterns to always record (e.g. `['/checkout/**']`) |
 | `recordExclude` | `string[]` | — | URL path glob patterns to never record (e.g. `['/admin/**']`) |
@@ -217,6 +220,18 @@ The first page view of a page load carries `session_signals`: screen width and h
 ```html
 <script src="https://your-funnelbarn-instance/sdk.js?v=1.6.0" data-api-key="fb_xxx" data-no-session-signals defer></script>
 ```
+
+### Page activity
+
+From 1.7.0 the client also reports what happens on a page. Nothing a visitor types is read.
+
+| What | How it arrives |
+|---|---|
+| Scroll depth (percent), visible time (ms, at most 30 minutes) and clicks | On the `web_vitals` event of the view, sent when the page is hidden or left, and again if the visitor comes back and does more |
+| A link to another host | A `click_out` event with `destination` (host and path, no query string; only `mailto` or `tel` for those links) |
+| A form | `form_start` at the first field a visitor enters and `form_submit`, with `form` set to the form's `id`, `name` or action path |
+
+A page view is now sent at once and no longer waits for the next flush.
 
 ### Ruling recording out on a page
 

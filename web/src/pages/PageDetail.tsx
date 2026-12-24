@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { ArrowLeft, ExternalLink, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
+import { ActivityPanel } from '../components/pages/ActivityPanel'
 import { BreakdownCard } from '../components/pages/BreakdownCard'
 import { DetailStats } from '../components/pages/DetailStats'
 import { PageRecordings } from '../components/pages/PageRecordings'
@@ -80,6 +81,7 @@ function Body({ data, onFilter, pageHref }: {
     <>
       <DetailStats totals={data.totals} timing={data.timing} />
       <TrendChart series={data.series} />
+      <ActivityPanel activity={data.activity} actions={data.actions} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignItems: 'start' }}>
         {DIMENSIONS.map((d) => (
           <BreakdownCard

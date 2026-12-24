@@ -45,6 +45,8 @@ function detail(over: Partial<PageDetailData> = {}): PageDetailData {
     page: 'site.test/pricing',
     totals: counts(120),
     timing: { ttfb_ms: 80, fcp_ms: null, lcp_ms: 2400, samples: 4 },
+    activity: { samples: 0, visible_ms: null, clicks_per_view: null, scroll_samples: 0, scroll_reach: [0, 0, 0, 0] },
+    actions: { click_out: [], form_start: [], form_submit: [] },
     series: [{ day: '2026-03-01', ...counts(120) }],
     breakdowns: {
       source: [value('', 90), value('google.com', 30, { exit_rate: null })],
@@ -194,6 +196,38 @@ describe('PageDetail', { timeout: 20_000 }, () => {
     expect(within(next).getByRole('link', { name: 'View site.test/signup' }).getAttribute('href'))
       .toBe('/pages/p1/view?page=site.test%2Fsignup&range=7d')
     expect(screen.getByText('All pages', { exact: false }).getAttribute('href')).toBe('/pages/p1?range=7d')
+  })
+
+  it('shows how far visitors scrolled, where they clicked out and which forms they used', async () => {
+    mockGet.mockResolvedValue(detail({
+      activity: { samples: 8, visible_ms: 75_000, clicks_per_view: 2.25, scroll_samples: 8, scroll_reach: [8, 4, 2, 0] },
+      actions: {
+        click_out: [{ value: 'jobs.test/apply', count: 5, views: 3 }, { value: 'mailto', count: 1, views: 1 }],
+        form_start: [{ value: 'signup', count: 6, views: 6 }],
+        form_submit: [{ value: 'signup', count: 2, views: 2 }, { value: 'search', count: 1, views: 1 }],
+      },
+    }))
+    renderDetail()
+
+    const depth = await screen.findByRole('region', { name: 'Scroll depth' })
+    expect(within(depth).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['A quarter100%', 'Half50%', 'Three quarters25%', 'The end0%'])
+    expect(screen.getByText('1 min 15 s')).toBeTruthy()
+    expect(screen.getByText('2.3')).toBeTruthy()
+
+    const rows = (title: string) => within(screen.getByRole('region', { name: title }))
+      .getAllByRole('row').slice(1).map((r) => r.textContent)
+    expect(rows('Clicked out to')).toEqual(['jobs.test/apply53', 'mailto11'])
+    expect(rows('Forms')).toEqual(['signup62', 'search01'])
+    fireEvent.click(within(screen.getByRole('region', { name: 'Forms' })).getByText('Sent on'))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Forms' })).getByText('Sent on'))
+    expect(rows('Forms')).toEqual(['search01', 'signup62'])
+  })
+
+  it('says when no view has reported activity yet', async () => {
+    mockGet.mockResolvedValue(detail())
+    renderDetail()
+    expect(await screen.findByText(/No scroll, time on page or click data/)).toBeTruthy()
   })
 
   it('says when the filters leave nothing, and why loading failed', async () => {

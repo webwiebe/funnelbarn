@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 )
@@ -59,7 +60,11 @@ func apply(ctx context.Context, tx *sql.Tx, e event) error {
 	case "page_engaged":
 		return markEngaged(ctx, tx, e)
 	case "web_vitals":
-		return addVitals(ctx, tx, e)
+		return addMeasurements(ctx, tx, e)
+	case "click_out":
+		return addAction(ctx, tx, e, "destination")
+	case "form_start", "form_submit":
+		return addAction(ctx, tx, e, "form")
 	}
 	return nil
 }
@@ -278,7 +283,7 @@ const (
 		WHERE project_id = ? AND session_id = ? AND occurred_at > ? ORDER BY occurred_at, id LIMIT 1`
 	followUpsOfView = `SELECT ` + eventColumns + ` FROM events INDEXED BY idx_events_session
 		WHERE session_id = ? AND project_id = ? AND rowid < ? AND occurred_at >= ?
-		AND name IN ('page_engaged', 'web_vitals')`
+		AND name IN ('page_engaged', 'web_vitals', 'click_out', 'form_start', 'form_submit')`
 	earlierByUser = `SELECT EXISTS (SELECT 1 FROM page_visits
 		WHERE project_id = ? AND user_id_hash = ? AND user_id_hash <> '' AND session_id <> ? AND occurred_at < ?)`
 	earlierByAddress = `SELECT EXISTS (SELECT 1 FROM sessions
@@ -322,10 +327,15 @@ func markEngaged(ctx context.Context, tx *sql.Tx, e event) error {
 	return markDirty(ctx, tx, e.project, v.environment, v.day, v.page)
 }
 
-// addVitals stores load timings on the view. They do not enter the daily totals.
-func addVitals(ctx context.Context, tx *sql.Tx, e event) error {
+// addMeasurements stores what was measured on the view: load timings and what
+// the visitor did. They do not enter the daily totals. A view can report more
+// than once, and the furthest it got counts.
+func addMeasurements(ctx context.Context, tx *sql.Tx, e event) error {
 	var m struct {
 		TTFB, FCP, LCP *float64
+		ScrollDepth    *float64 `json:"scroll_depth"`
+		VisibleMS      *float64 `json:"visible_ms"`
+		Clicks         *float64 `json:"clicks"`
 	}
 	if json.Unmarshal([]byte(e.properties), &m) != nil {
 		return nil // properties are free-form; a bad payload has no timings
@@ -334,9 +344,57 @@ func addVitals(ctx context.Context, tx *sql.Tx, e event) error {
 	if err != nil || v == nil {
 		return err
 	}
+	depth := counted(m.ScrollDepth, maxDepth)
+	visible := counted(m.VisibleMS, maxVisibleMS)
+	clicks := counted(m.Clicks, maxClicks)
+	// MAX of two values is NULL when either is, so COALESCE picks the one there is.
 	const q = `UPDATE page_visits SET
-		ttfb_ms = COALESCE(?, ttfb_ms), fcp_ms = COALESCE(?, fcp_ms), lcp_ms = COALESCE(?, lcp_ms) WHERE id = ?`
-	_, err = tx.ExecContext(ctx, q, m.TTFB, m.FCP, m.LCP, v.id)
+		ttfb_ms = COALESCE(?, ttfb_ms), fcp_ms = COALESCE(?, fcp_ms), lcp_ms = COALESCE(?, lcp_ms),
+		scroll_depth = COALESCE(MAX(scroll_depth, ?), ?, scroll_depth),
+		visible_ms = COALESCE(MAX(visible_ms, ?), ?, visible_ms),
+		clicks = COALESCE(MAX(clicks, ?), ?, clicks)
+		WHERE id = ?`
+	_, err = tx.ExecContext(ctx, q, m.TTFB, m.FCP, m.LCP, depth, depth, visible, visible, clicks, clicks, v.id)
+	return err
+}
+
+// Limits on what a browser can claim.
+const (
+	maxDepth     = 100
+	maxVisibleMS = 24 * 60 * 60 * 1000
+	maxClicks    = 100_000
+	maxActionLen = 200
+)
+
+// counted is a reported count brought within its limit, or nil.
+func counted(v *float64, limit int64) *int64 {
+	if v == nil || *v < 0 {
+		return nil
+	}
+	n := int64(math.Round(math.Min(*v, float64(limit))))
+	return &n
+}
+
+// addAction records one thing done on a view, named by the given property.
+func addAction(ctx context.Context, tx *sql.Tx, e event, property string) error {
+	var props map[string]any
+	if json.Unmarshal([]byte(e.properties), &props) != nil {
+		return nil
+	}
+	value, _ := props[property].(string)
+	if value == "" {
+		return nil
+	}
+	if r := []rune(value); len(r) > maxActionLen {
+		value = string(r[:maxActionLen])
+	}
+	v, err := viewOf(ctx, tx, e)
+	if err != nil || v == nil {
+		return err
+	}
+	const q = `INSERT INTO page_actions (event_id, visit_id, kind, value) VALUES (?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`
+	_, err = tx.ExecContext(ctx, q, e.id, v.id, e.name, value)
 	return err
 }
 

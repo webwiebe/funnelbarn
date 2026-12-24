@@ -153,6 +153,13 @@ type InstanceSetting struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type PageAction struct {
+	EventID string `json:"event_id"`
+	VisitID int64  `json:"visit_id"`
+	Kind    string `json:"kind"`
+	Value   string `json:"value"`
+}
+
 type PageCursor struct {
 	ID        int64  `json:"id"`
 	LastRowid int64  `json:"last_rowid"`
@@ -211,6 +218,9 @@ type PageVisit struct {
 	TtfbMs          sql.NullInt64 `json:"ttfb_ms"`
 	FcpMs           sql.NullInt64 `json:"fcp_ms"`
 	LcpMs           sql.NullInt64 `json:"lcp_ms"`
+	ScrollDepth     sql.NullInt64 `json:"scroll_depth"`
+	VisibleMs       sql.NullInt64 `json:"visible_ms"`
+	Clicks          sql.NullInt64 `json:"clicks"`
 }
 
 type Project struct {

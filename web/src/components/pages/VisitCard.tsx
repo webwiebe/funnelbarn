@@ -5,6 +5,7 @@ import type { Recording } from '../../lib/api-types'
 import { withQuery } from '../../lib/query'
 import { C } from '../../lib/theme'
 import { DeviceIcon, formatDate, formatDuration } from '../sessions/RecordingRows'
+import { stepText } from './visitorText'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -13,23 +14,16 @@ const play = {
   borderRadius: 6, color: C.text, padding: '0.3rem 0.6rem', fontSize: 12, cursor: 'pointer', minHeight: 'unset',
 } as const
 
-function propertyText(properties: unknown): string {
-  if (!properties || typeof properties !== 'object') return ''
-  return Object.entries(properties)
-    .map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
-    .join(' · ')
-}
-
 function StepRow({ step, pageHref }: { step: Step; pageHref: (page: string) => string }) {
-  const properties = propertyText(step.properties)
+  const { label, detail } = stepText(step.name, step.properties)
   const view = step.name === 'page_view'
   return (
     <li style={{ display: 'flex', gap: 12, padding: '0.3rem 0', alignItems: 'baseline' }}>
       <span style={{ color: C.muted, fontSize: 11, minWidth: 64, fontVariantNumeric: 'tabular-nums' }}>{time(step.at)}</span>
       <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-        <span style={{ color: view ? C.text : C.amber, fontWeight: view ? 400 : 600 }}>{view ? 'Viewed' : step.name}</span>{' '}
+        <span style={{ color: view ? C.text : C.amber, fontWeight: view ? 400 : 600 }}>{label}</span>{' '}
         {step.page && <Link to={pageHref(step.page)} style={{ color: C.muted, minHeight: 'unset' }}>{step.page}</Link>}
-        {properties && <span style={{ display: 'block', color: C.muted, fontSize: 11 }}>{properties}</span>}
+        {detail && <span style={{ display: 'block', color: C.muted, fontSize: 11 }}>{detail}</span>}
       </span>
     </li>
   )

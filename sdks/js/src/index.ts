@@ -6,7 +6,7 @@
  * with a 30-minute idle timeout (browser only).
  */
 
-import { isAutomatedBrowser, observePerformance } from "./browser.js";
+import { isAutomatedBrowser } from "./browser.js";
 import { RECORDING_CHUNK_BUDGET_BYTES, sendInOrder, splitByBudget } from "./recording-chunks.js";
 import { SESSION_MAX_AGE_DEFAULT, SESSION_TIMEOUT_DEFAULT } from "./types.js";
 import type { EventPayload, EventProperties, FunnelBarnOptions, RecordingRule, SessionSignals, TraceLink } from "./types.js";
@@ -21,6 +21,7 @@ import { installTraceCapture } from "./trace-capture.js";
 import { postJSON } from "./http-fallback.js";
 import { EngagementTracker } from "./engagement.js";
 import { getOrCreateSessionID } from "./session.js";
+import { ViewReport } from "./view-report.js";
 
 export type { EventProperties, FunnelBarnOptions, RecordingRule, TraceLink } from "./types.js";
 export { buildTraceparent, parseTraceparent } from "./trace-context.js";
@@ -57,12 +58,8 @@ export class FunnelBarnClient {
     });
   });
 
-  // web vitals
-  private pendingVitals: Record<string, number> = {};
-  private vitalsPageViewId: string | undefined;
-  // Captured at page(): vitals can flush after an SPA navigation (#296).
-  private vitalsPageURL: string | undefined;
-  private vitalsFlushed = false;
+  // What is sent when a page view is left: web vitals and activity.
+  private readonly view = new ViewReport();
 
   // session recording
   private rrwebStop?: () => void;
@@ -98,31 +95,19 @@ export class FunnelBarnClient {
     this.startFlushTimer();
 
     if (typeof window !== "undefined") {
+      this.view.watch(options, {
+        action: (name, properties) => {
+          this.track(name, properties);
+          // Following the link unloads the page.
+          if (name === "click_out") this.sendNow();
+        },
+        leave: () => {
+          this.leaveView();
+          this.sendNow();
+        },
+      });
       // Auto-flush on page unload (browser only).
-      window.addEventListener("beforeunload", () => this.flush());
-
-      // Register vitals flush listeners once in the constructor.
-      const flushVitals = () => {
-        if (this.vitalsFlushed || !this.vitalsPageViewId) return;
-        if (Object.keys(this.pendingVitals).length === 0) return;
-        this.vitalsFlushed = true;
-        this.enqueue({
-          name: "web_vitals",
-          url: this.vitalsPageURL,
-          page_view_id: this.vitalsPageViewId,
-          session_id: this.getOrCreateSessionID(),
-          properties: { ...this.pendingVitals },
-          timestamp: new Date().toISOString(),
-        });
-        this.flush().catch(() => {});
-      };
-
-      if (typeof document !== "undefined") {
-        document.addEventListener("visibilitychange", () => {
-          if (document.hidden) flushVitals();
-        });
-      }
-      window.addEventListener("beforeunload", flushVitals);
+      window.addEventListener("beforeunload", () => this.sendNow());
 
       // Session recording — start locally if requested, then apply server overrides async.
       if (options.recording) {
@@ -132,15 +117,6 @@ export class FunnelBarnClient {
       if (!options.disableRecording) {
         this.applyServerRecordingConfig(options.recordingChunkMs).catch(() => {});
       }
-
-      observePerformance("largest-contentful-paint", (list) => {
-        const entries = list.getEntries();
-        if (entries.length) this.pendingVitals.lcp = Math.round(entries[entries.length - 1].startTime);
-      });
-      observePerformance("paint", (list) => {
-        const e = list.getEntriesByName("first-contentful-paint")[0];
-        if (e) this.pendingVitals.fcp = Math.round(e.startTime);
-      });
     }
   }
 
@@ -149,6 +125,9 @@ export class FunnelBarnClient {
    * when running in a browser.
    */
   page(properties?: EventProperties): void {
+    // A single-page site moves on without unloading: report the view it leaves.
+    this.leaveView();
+
     // Generate a new page_view_id for this page view.
     this.currentPageViewId = generateUUID();
 
@@ -157,11 +136,7 @@ export class FunnelBarnClient {
 
     const url = detectURL();
 
-    // Reset web vitals state for this page view.
-    this.pendingVitals = {};
-    this.vitalsPageViewId = this.currentPageViewId;
-    this.vitalsPageURL = url;
-    this.vitalsFlushed = false;
+    this.view.start(this.currentPageViewId, url, this.getOrCreateSessionID());
 
     // Collect TTFB synchronously.
     const vitalsForEvent: Record<string, number> = {};
@@ -207,6 +182,9 @@ export class FunnelBarnClient {
     }
 
     this.enqueue(payload);
+    // A view is sent at once, so that it arrives before what is reported when
+    // the visitor leaves it.
+    if (typeof window !== "undefined") this.sendNow();
 
     // Start engagement tracking for this page view.
     this.engagement.start(url, this.currentPageViewId);
@@ -252,6 +230,24 @@ export class FunnelBarnClient {
    */
   identify(userId: string): void {
     this.userId = userId || undefined;
+  }
+
+  private leaveView(): void {
+    const report = this.view.take();
+    if (report) this.enqueue(report);
+  }
+
+  // The vitals of the current view; tests set them as a browser would.
+  private get pendingVitals(): Record<string, number> {
+    return this.view.vitals;
+  }
+
+  // sendNow starts every queued request without waiting for the one before it.
+  // A page that is unloading only finishes requests that were already started.
+  private sendNow(): void {
+    for (const event of this.queue.splice(0)) {
+      this.sendEvent(event).catch(() => {});
+    }
   }
 
   /**
