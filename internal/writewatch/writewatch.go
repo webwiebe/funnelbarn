@@ -84,7 +84,10 @@ func Check(ctx context.Context, db *sql.DB, overdue <-chan time.Time) {
 	}()
 
 	select {
-	case <-result:
+	case err := <-result:
+		if err != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "write connection probe failed", "err", err)
+		}
 		return
 	case <-overdue:
 	}

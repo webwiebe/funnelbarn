@@ -32,6 +32,17 @@ func TestCheckSaysNothingWhenTheConnectionIsFree(t *testing.T) {
 	assert.Empty(t, logs.String())
 }
 
+func TestCheckWarnsWhenTheProbeFails(t *testing.T) {
+	db := repotest.Open(t).DB()
+	require.NoError(t, db.Close())
+	logs := captureLogs(t)
+
+	writewatch.Check(context.Background(), db, nil)
+
+	assert.Contains(t, logs.String(), "level=WARN")
+	assert.Contains(t, logs.String(), "write connection probe failed")
+}
+
 func TestCheckReportsAHeldConnectionAndTheJobsThatRan(t *testing.T) {
 	db := repotest.Open(t).DB()
 	logs := captureLogs(t)
