@@ -918,3 +918,49 @@ describe('stripQuery (#676)', () => {
     assert.equal(withoutQueryInEvent(null), null);
   });
 });
+
+describe('disableSessionSignals', () => {
+  // pageViews loads two page views in a stubbed browser and returns the bodies.
+  async function pageViews(options) {
+    const restores = [
+      defineWritable(global, 'window', {
+        location: { href: 'https://shop.example/', pathname: '/', search: '', origin: 'https://shop.example' },
+        devicePixelRatio: 2,
+        matchMedia: () => ({ matches: true }),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+      defineWritable(global, 'document', { referrer: '', addEventListener: () => {}, removeEventListener: () => {} }),
+      defineWritable(global, 'screen', { width: 1440, height: 900 }),
+      defineWritable(global, 'navigator', { maxTouchPoints: 0, hardwareConcurrency: 8 }),
+    ];
+    try {
+      requests = [];
+      const client = new FunnelBarnClient({ apiKey: 'k', endpoint: 'http://localhost:8080', ...options });
+      client.page();
+      client.page();
+      await client.flush();
+      return requests
+        .filter((r) => r.url.endsWith('/api/v1/events'))
+        .flatMap((r) => [JSON.parse(r.options.body)].flat());
+    } finally {
+      restores.reverse().forEach((restore) => restore());
+    }
+  }
+
+  it('sends the signals on the first page view by default', async () => {
+    const [first, second] = await pageViews({});
+    assert.equal(first.session_signals.cpu_cores, 8);
+    assert.equal(first.session_signals.screen_width, 1440);
+    assert.equal(second.session_signals, undefined);
+  });
+
+  it('sends no signals on any page view when disabled', async () => {
+    const bodies = await pageViews({ disableSessionSignals: true });
+    assert.equal(bodies.length, 2);
+    for (const body of bodies) {
+      assert.equal(body.name, 'page_view');
+      assert.equal(body.session_signals, undefined);
+    }
+  });
+});

@@ -28,7 +28,7 @@ The SDK auto-initialises from `data-api-key`, infers the endpoint from the scrip
 ### npm / yarn / pnpm
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.5.0/funnelbarn-js-1.5.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.6.0/funnelbarn-js-1.6.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -68,6 +68,7 @@ analytics.page();
 | `recordingChunkMs` | `number` | `10000` | How often (ms) a recording chunk is flushed to the server |
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page: it never starts, whatever the server config says. Script tag: `data-no-recording` |
 | `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
+| `disableSessionSignals` | `boolean` | `false` | Send no device or preference details with page views (see below). Script tag: `data-no-session-signals` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names (`name` attribute) a recording may show readable; every other field stays masked |
 | `recordInclude` | `string[]` | — | URL path glob patterns to always record (e.g. `['/checkout/**']`) |
 | `recordExclude` | `string[]` | — | URL path glob patterns to never record (e.g. `['/admin/**']`) |
@@ -208,6 +209,14 @@ A recording masks what a visitor types. Every input, textarea and select shows o
 ### Addresses without the query string
 
 `stripQuery: true`, or `data-strip-query` on the script tag, cuts every address the client sends at the first `?` or `#`: the page `url` and the `referrer` on events (page views, tracked events, engagement, web vitals), `page_url` on a recording chunk, the page location inside the recording, and the URLs stored with linked requests. The `utm_*` fields are read from the full address first, so campaign reporting keeps working. The default is unchanged. What it does not cover: text that the page itself shows (a title, a heading, a link target in the recorded page) and values you pass in `properties`.
+
+### Leaving out device details
+
+The first page view of a page load carries `session_signals`: screen width and height, pixel ratio, touch, CPU core count, dark mode, reduced motion and time zone. `disableSessionSignals: true`, or `data-no-session-signals` on the script tag, sends none of them. Web vitals are still sent. Use it on a site whose privacy statement excludes device details. Available from 1.6.0.
+
+```html
+<script src="https://your-funnelbarn-instance/sdk.js?v=1.6.0" data-api-key="fb_xxx" data-no-session-signals defer></script>
+```
 
 ### Ruling recording out on a page
 

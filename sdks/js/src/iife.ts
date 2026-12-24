@@ -43,7 +43,8 @@ if (typeof document !== "undefined") {
       const recording = script.getAttribute("data-recording") === "true";
       const disableRecording = script.hasAttribute("data-no-recording") && script.getAttribute("data-no-recording") !== "false";
       const stripQuery = script.hasAttribute("data-strip-query") && script.getAttribute("data-strip-query") !== "false";
-      init({ apiKey, endpoint, projectName, environment, recording, disableRecording, stripQuery });
+      const disableSessionSignals = script.hasAttribute("data-no-session-signals") && script.getAttribute("data-no-session-signals") !== "false";
+      init({ apiKey, endpoint, projectName, environment, recording, disableRecording, stripQuery, disableSessionSignals });
       page();
     }
   }

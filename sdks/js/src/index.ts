@@ -43,7 +43,7 @@ export class FunnelBarnClient {
   // page_view_id
   private currentPageViewId: string | undefined;
 
-  // session signals
+  // session signals, sent once; disableSessionSignals counts as already sent
   private sessionSignalsSent = false;
 
   // engagement tracking
@@ -92,6 +92,7 @@ export class FunnelBarnClient {
     this.sessionMaxAge = options.sessionMaxAge ?? SESSION_MAX_AGE_DEFAULT;
     this.useSessionStorage = options.useSessionStorage ?? false;
     this.stripQuery = options.stripQuery ?? false;
+    this.sessionSignalsSent = options.disableSessionSignals ?? false;
     this.recordingOptions = options;
 
     this.startFlushTimer();
