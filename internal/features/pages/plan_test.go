@@ -19,6 +19,9 @@ func TestPerEventLookupsUseAnIndex(t *testing.T) {
 		"earlier session by address": earlierByAddress,
 		"view by page view id":       viewByID,
 		"view by session and page":   viewByPage,
+		"view before in session":     visitBefore,
+		"view after in session":      visitAfter,
+		"follow-ups of a view":       followUpsOfView,
 	} {
 		args := make([]any, strings.Count(q, "?"))
 		for i := range args {
@@ -38,7 +41,8 @@ func TestPerEventLookupsUseAnIndex(t *testing.T) {
 		joined := strings.Join(plan, "; ")
 		assert.Contains(t, joined, "USING", name+": "+joined)
 		for _, step := range plan {
-			assert.False(t, strings.HasPrefix(step, "SCAN page_visits") || strings.HasPrefix(step, "SCAN sessions"), name+": "+joined)
+			assert.False(t, strings.HasPrefix(step, "SCAN page_visits") || strings.HasPrefix(step, "SCAN sessions") ||
+				strings.HasPrefix(step, "SCAN events"), name+": "+joined)
 		}
 		t.Log(name, "->", joined)
 	}
