@@ -20,6 +20,8 @@ const (
 	Limit = 5 * time.Second
 	// Every is how often the write connection is tried.
 	Every = 5 * time.Second
+	// reportEvery is how often the longest of those tries is logged.
+	reportEvery = 10 * time.Minute
 
 	issue = "write connection held"
 )
@@ -62,20 +64,41 @@ func jobs() string {
 
 // Watch tries the write connection until ctx ends.
 func Watch(ctx context.Context, db *sql.DB) {
+	seen := window{since: time.Now()}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(Every):
-			Check(ctx, db, time.After(Limit))
+			seen.add(ctx, Check(ctx, db, time.After(Limit)), time.Now())
 		}
 	}
 }
 
+// window collects the waits of one report period.
+type window struct {
+	since   time.Time
+	longest time.Duration
+	tries   int
+}
+
+// add records a wait, and logs and restarts the period when it is over. A hold
+// shorter than the time between two tries can be missed.
+func (w *window) add(ctx context.Context, waited time.Duration, now time.Time) {
+	w.longest = max(w.longest, waited)
+	w.tries++
+	if now.Sub(w.since) < reportEvery {
+		return
+	}
+	slog.InfoContext(ctx, "write connection waits",
+		"longest", w.longest.Round(time.Millisecond).String(), "tries", w.tries)
+	*w = window{since: now}
+}
+
 // Check takes the write connection once. When overdue fires before it has it,
 // Check logs an Error, which opens a BugBarn issue, with the wait and the
-// background jobs that were running then.
-func Check(ctx context.Context, db *sql.DB, overdue <-chan time.Time) {
+// background jobs that were running then. It returns how long it waited.
+func Check(ctx context.Context, db *sql.DB, overdue <-chan time.Time) (waited time.Duration) {
 	started := time.Now()
 	result := make(chan error, 1)
 	go func() {
@@ -88,20 +111,22 @@ func Check(ctx context.Context, db *sql.DB, overdue <-chan time.Time) {
 		if err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "write connection probe failed", "err", err)
 		}
-		return
+		return time.Since(started)
 	case <-overdue:
 	}
 	during := jobs()
 	err := <-result
+	waited = time.Since(started)
 	if ctx.Err() != nil {
-		return
+		return waited
 	}
 	attrs := []any{
-		bblog.Fingerprint(issue), "waited", time.Since(started).Round(time.Millisecond).String(),
+		bblog.Fingerprint(issue), "waited", waited.Round(time.Millisecond).String(),
 		"jobs", during, "handled", true,
 	}
 	if err != nil {
 		attrs = append(attrs, "err", err)
 	}
 	slog.ErrorContext(ctx, "the database write connection was not free", attrs...)
+	return waited
 }

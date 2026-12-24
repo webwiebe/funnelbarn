@@ -20,7 +20,7 @@
 - **FR-007**: A failing or panicking command MUST NOT stop the consumer. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/command/dispatcher_test.go::TestApplyErrorAndPanicDoNotStopConsumer`.
 - **FR-008**: `EnsureAutoFlag` MUST re-check the auto-flag cap when the consumer applies it and be idempotent per key. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/command/dispatcher_test.go::TestEnsureAutoFlagRechecksCap`, `internal/repository/flags_autoregister_test.go::TestStore_EnsureAutoFlag_Idempotent`.
 - **FR-009**: The evaluate path MUST complete while the write connection is held, and every queued row MUST land after release. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/api/contention_test.go::TestContention`, `internal/api/contention_test.go::TestEvaluateWithWriterHeld`.
-- **FR-010**: Retention deletes MUST run in batches of 500 and stop on a cancelled context. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/repository/purge_batch_test.go::TestPurgeStopsOnCancelledContext`, `internal/repository/purge_golden_test.go::TestPurgeRetention`.
+- **FR-010**: Retention deletes MUST run in batches of at most 500 and stop on a cancelled context (limits per statement: spec 005 FR-007). Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/repository/purge_batch_test.go::TestPurgeStopsOnCancelledContext`, `internal/repository/purge_golden_test.go::TestPurgeRetention`.
 - **FR-011**: `FUNNELBARN_MODE` MUST default to `standalone`, and reader and writer modes MUST refuse to start without the Redis queue URL and the internal token (a reader also without the writer URL). Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/config/mode_test.go::TestLoad_ModeDefaultsToStandalone`, `internal/config/mode_test.go::TestValidateMode`, `internal/config/mode_test.go::TestLoad_WriterURLAndInternalToken`.
 - **FR-012**: A reader MUST forward every write to the writer, carry the client address and the internal token, and answer 502 while the writer is down. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/api/forwarder_test.go::TestForwardsToWriter`, `internal/api/forwarder_test.go::TestForwardCarriesTheClientAndTheWritersAnswer`, `internal/api/forwarder_test.go::TestForwardAnswers502WhileTheWriterIsDown`, `internal/api/forwarder_test.go::TestReaderForwardsASessionThatNeedsAWrite`.
 - **FR-013**: The writer MUST believe the forwarded client headers only when the token matches. Issues: [#302](https://github.com/webwiebe/funnelbarn/issues/302). Tests: `internal/api/forwarder_test.go::TestWriterTrustsForwardedHeadersWithTheToken`.
@@ -94,7 +94,7 @@ Each pool reports `otelsql` connection-pool metrics with a `db.pool` attribute (
 
 ### Maintenance
 
-`PurgeOldEvents` and `PurgeOldEvaluations` delete in batches of 500 (`DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT 500)`) and check the context between batches. `CountOrphanedRows` runs on the read pool. Each step gets a child span under `maintenance.purge`.
+`PurgeOldEvents` and `PurgeOldEvaluations` delete in batches of at most 500 by rowid, pause between batches and shrink a batch that runs long (spec 005 FR-007). `CountOrphanedRows` runs on the read pool. Each step gets a child span under `maintenance.purge`.
 
 ### Ports
 
