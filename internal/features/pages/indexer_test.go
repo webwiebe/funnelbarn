@@ -35,9 +35,10 @@ func newFixture(t *testing.T) *fixture {
 
 type hit struct {
 	session, name, url, view, ip, user, referrer, utm, device, props string
+	second                                                           int // when it happened; 0 follows the last one sent
 }
 
-// send stores one event the way the ingest worker does, a second after the last.
+// send stores one event the way the ingest worker does.
 func (f *fixture) send(h hit) string {
 	f.t.Helper()
 	f.n++
@@ -47,7 +48,11 @@ func (f *fixture) send(h hit) string {
 	if h.device == "" {
 		h.device = "desktop"
 	}
-	at := start.Add(time.Duration(f.n) * time.Second)
+	second := f.n
+	if h.second != 0 {
+		second = h.second
+	}
+	at := start.Add(time.Duration(second) * time.Second)
 	id := fmt.Sprintf("ev-%03d", f.n)
 	e := domain.Event{
 		ID: id, IngestID: id, ProjectID: f.project, SessionID: h.session, UserIDHash: h.user,

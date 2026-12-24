@@ -22,6 +22,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 ### Data (slice 1)
 
 - **FR-001**: The writer MUST derive one row per page view from stored events, in the background, in bounded batches, including events stored before the feature existed. Ingest requests and the ingest worker do not change. Bot traffic is not a view.
+- **FR-005**: Entry, exit, previous and next page MUST follow the time the events happened, also when they are stored in another order.
 - **FR-002**: The writer MUST keep totals per project, environment, day and page, and the page list MUST read only those totals.
 - **FR-003**: Derived rows MUST expire with the event retention and MUST be deleted with their project.
 - **FR-004**: A visitor is the identified user when the site sends one, otherwise the session's IP address with browser, operating system and device. The address is stored on the session, with or without a geo database, and read from there, so erasing it there applies here. Addresses are personal data and fall under the GDPR: access and erasure requests apply to them.
@@ -71,7 +72,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ## Tests
 
-- FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
+- FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); events stored out of order (`order_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
@@ -87,4 +88,3 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The page list shows returning visits per page and no visitor count; the page screen has the count. | Pages cannot be sorted on visitors. |
 | A visitor list reads every matching view on request. | It slows with the number of views in the period. |
-| The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |

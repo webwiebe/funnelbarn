@@ -91,13 +91,15 @@ test('the page list, a page and its visitors show what was sent', async ({ page 
     expect(keyResp.status()).toBe(201)
     await sendSessions(page, (await keyResp.json()).key)
 
-    // The writer indexes on a 15 second cycle.
+    // The writer indexes on a 15 second cycle. The events come in through two
+    // reader pods, so the engagement can be indexed after the views.
     await expect
       .poll(async () => {
         const body = await (await page.request.get(`/api/v1/projects/${projectId}/pages`)).json()
-        return body.totals?.views ?? 0
+        const home = body.pages?.find((p: { page: string }) => p.page === `${HOST}/`)
+        return [body.totals?.views ?? 0, home?.engaged ?? 0]
       }, { timeout: 90_000, intervals: [2000] })
-      .toBe(4)
+      .toEqual([4, 1])
 
     const list = await (await page.request.get(`/api/v1/projects/${projectId}/pages`)).json()
     const row = (path: string) => list.pages.find((p: { page: string }) => p.page === `${HOST}${path}`)
