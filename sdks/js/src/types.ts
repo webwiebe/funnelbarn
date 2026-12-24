@@ -31,6 +31,14 @@ export interface FunnelBarnOptions {
    * heartbeat — so without this a single session ID can run for months.
    */
   sessionMaxAge?: number;
+  /**
+   * Keep the session ID, its expiry and its start time in sessionStorage
+   * instead of localStorage (default: false). The session then ends with the
+   * tab, as well as after the idle timeout or max age, and a new tab counts as
+   * a new session. With this on nothing about the session is written to
+   * localStorage, and one left there by an earlier version is removed.
+   */
+  useSessionStorage?: boolean;
   /** Enable session recording by default (default: false). Server config can override. */
   recording?: boolean;
   /** Recording chunk flush interval in ms (default: 10000) */

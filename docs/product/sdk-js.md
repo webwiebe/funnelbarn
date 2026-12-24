@@ -61,6 +61,7 @@ analytics.page();
 | `flushInterval` | `number` | `5000` | How often (ms) the event queue is flushed |
 | `sessionTimeout` | `number` | `1800000` | Session idle timeout in ms (default 30 min) |
 | `sessionMaxAge` | `number` | `86400000` | Hard cap on session lifetime in ms, regardless of activity (default 24 h) |
+| `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab |
 | `recording` | `boolean` | `false` | Enable session recording immediately on init (server config can also enable it) |
 | `recordingChunkMs` | `number` | `10000` | How often (ms) a recording chunk is flushed to the server |
 | `recordInclude` | `string[]` | — | URL path glob patterns to always record (e.g. `['/checkout/**']`) |
@@ -107,6 +108,8 @@ analytics.identify('');
 ## Sessions
 
 The SDK generates a random session ID and stores it in `localStorage` under `funnelbarn_sid`. A new session ID is created when either bound is reached: the `sessionTimeout` idle period passes with no events, or the session reaches `sessionMaxAge` counted from when it started. The second bound matters for pages that never go quiet — a kiosk, a dashboard left open, anything with a polling heartbeat — because the idle window slides forward on every event and would otherwise never expire.
+
+With `useSessionStorage: true` the ID, its expiry and its start time live in `sessionStorage` under the same keys, so the session also ends with the tab and a new tab starts a new session. Nothing about the session is written to `localStorage`, and a session an earlier version left there is removed. Without `sessionStorage`, or when the browser blocks it, events carry no session ID. Reports that span tabs change: a visitor's second tab is no longer "Returning" within the visit, and a funnel whose steps happen in different tabs does not connect them.
 
 If a client sends no session ID at all, the server derives an anonymous one from the visitor's IP prefix, user agent, project, and a 30-minute time window. It is a fallback: it cannot tell two visitors behind one NAT apart, and it splits a visit that straddles a window boundary into two sessions. Send your own session ID for accurate session counts.
 

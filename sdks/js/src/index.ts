@@ -32,6 +32,7 @@ export class FunnelBarnClient {
   private readonly flushInterval: number;
   private readonly sessionTimeout: number;
   private readonly sessionMaxAge: number;
+  private readonly useSessionStorage: boolean;
 
   private queue: EventPayload[] = [];
   private flushTimer?: ReturnType<typeof setInterval>;
@@ -86,6 +87,7 @@ export class FunnelBarnClient {
     this.flushInterval = options.flushInterval ?? 5000;
     this.sessionTimeout = options.sessionTimeout ?? SESSION_TIMEOUT_DEFAULT;
     this.sessionMaxAge = options.sessionMaxAge ?? SESSION_MAX_AGE_DEFAULT;
+    this.useSessionStorage = options.useSessionStorage ?? false;
     this.recordingOptions = options;
 
     this.startFlushTimer();
@@ -283,7 +285,7 @@ export class FunnelBarnClient {
   }
 
   private getOrCreateSessionID(): string {
-    return getOrCreateSessionID(this.sessionTimeout, this.sessionMaxAge);
+    return getOrCreateSessionID(this.sessionTimeout, this.sessionMaxAge, this.useSessionStorage);
   }
 
 
