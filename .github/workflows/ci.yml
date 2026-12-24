@@ -14,13 +14,15 @@ permissions:
   contents: read
 
 # Every job runs for pull requests from branches in this repository only.
+# These jobs need no build machine, so any of the repository's runners takes
+# them. Image builds and deploys ask for the label 'build'.
 jobs:
   # On a push to main: did the pull request already pass on this exact tree? If
   # so the five test and lint jobs are skipped. Any doubt runs them. On a pull
   # request the steps are skipped and every job runs.
   tested:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 5
     permissions:
       contents: read
@@ -53,7 +55,7 @@ jobs:
   go-quality:
     needs: tested
     if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
         shell: bash
@@ -153,7 +155,7 @@ jobs:
   go-test:
     needs: tested
     if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
         shell: bash
@@ -224,7 +226,7 @@ jobs:
   go-sdk:
     needs: tested
     if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
         shell: bash
@@ -278,7 +280,7 @@ jobs:
   frontend-lint:
     needs: tested
     if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
         shell: bash
@@ -333,7 +335,7 @@ jobs:
   frontend-test:
     needs: tested
     if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
         shell: bash
@@ -382,7 +384,7 @@ jobs:
 
   secret-scan:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, build]
+    runs-on: [self-hosted, macOS]
     # Above the sum of the step timeouts below, so the self-test can never use up
     # the time the real scan needs: a slow step fails as itself.
     timeout-minutes: 20

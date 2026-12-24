@@ -22,7 +22,7 @@ fact; fix the document that is wrong.
 - **Production** (`deploy-production.yml`): the `promote` job in `build-and-test.yml` calls it once staging and its smoke check are green, with the commit SHA as version. No manual step. Preflight resolves the release tag on that commit (`deploy/release-tag.sh`), which production reports as its version, verifies the images exist in GHCR and resolves them to digests; the deploy pins them by digest (`pin-release.sh`) to `funnelbarn-production`, asserts the running version and commit with `deploy/assert-version.sh` on the writer and a reader, smoke checks `funnelbarn.wiebe.xyz` on that tag, rolls back on a failed rollout or smoke check (unless the release carries a migration), and posts the BugBarn release marker. Run it by hand (`workflow_dispatch`, version tag or SHA) only to roll back or redeploy a known version.
 - A newer push to `main` waits for a running pipeline instead of cancelling it, so a production rollout is never cut off
 - Images are tagged by commit SHA in GHCR (`ghcr.io/webwiebe/funnelbarn/service` and `ghcr.io/webwiebe/funnelbarn/web`)
-- Every job runs on self-hosted runners (`[self-hosted, build]`).
+- Every job runs on self-hosted runners. CI and govulncheck take any of them (`[self-hosted, macOS]`); image builds, releases and deploys ask for `[self-hosted, build]`.
 
 ## Environments
 
