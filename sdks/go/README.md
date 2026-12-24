@@ -224,6 +224,39 @@ funnelbarn.Init(funnelbarn.Options{
 The first evaluation registers the flag holding your default. Change the number
 in the dashboard and the fleet picks it up within the cache TTL, no deploy.
 
+### OpenFeature
+
+The `openfeature` package is a provider for the official
+[OpenFeature Go SDK](https://github.com/open-feature/go-sdk). It is its own
+module, so this SDK keeps no third-party dependency:
+
+```bash
+go get github.com/webwiebe/funnelbarn/sdks/go/openfeature
+```
+
+```go
+import (
+    of "github.com/open-feature/go-sdk/openfeature"
+    funnelbarn "github.com/webwiebe/funnelbarn/sdks/go"
+    fbof "github.com/webwiebe/funnelbarn/sdks/go/openfeature"
+)
+
+funnelbarn.Init(funnelbarn.Options{APIKey: key, Endpoint: url, ProjectName: "my-app"})
+_ = of.SetProviderAndWait(fbof.New(fbof.WithTimeout(time.Second)))
+
+client := of.NewClient("my-app")
+on, _ := client.BooleanValue(ctx, "new-checkout", false,
+    of.NewEvaluationContext(userID, map[string]any{"plan": "pro"}))
+```
+
+Booleans, strings, floats, integers and objects are supported. A timeout
+(`WithTimeout`, default two seconds), an outage, an unknown flag or a value of
+the wrong type returns your default plus an OpenFeature error code
+(`FLAG_NOT_FOUND`, `TYPE_MISMATCH` or `GENERAL`). The targeting key and the other
+context attributes are sent with the evaluation; the server buckets on the key and
+records the exposure once per evaluation. A result served from the in-process
+cache above reports the reason `CACHED` and records nothing.
+
 ### Headers, for anyone debugging a 401
 
 The evaluate endpoint reads `x-funnelbarn-api-key` and `x-funnelbarn-project`.

@@ -5,7 +5,7 @@ Browser + Node.js SDK for [FunnelBarn](https://github.com/wiebe-xyz/funnelbarn) 
 ## Installation
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.3.0/funnelbarn-js-1.3.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.4.0/funnelbarn-js-1.4.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -58,6 +58,66 @@ const analytics = new FunnelBarnClient({
 analytics.track('api_request', { route: '/users', status: 200 });
 await analytics.flush();
 ```
+
+## OpenFeature (feature flags in the browser)
+
+`@funnelbarn/js/openfeature` is a provider for the official
+[OpenFeature web SDK](https://openfeature.dev/docs/reference/sdks/client/web/).
+It is a separate entry point, so `/sdk.js` and the main package do not grow for
+sites without flags. Install the web SDK next to it:
+
+```bash
+npm install @openfeature/web-sdk @openfeature/core
+```
+
+```typescript
+import { OpenFeature } from '@openfeature/web-sdk';
+import { FunnelBarnProvider } from '@funnelbarn/js/openfeature';
+
+await OpenFeature.setContext({ targetingKey: visitorId });
+await OpenFeature.setProviderAndWait(
+  new FunnelBarnProvider({
+    apiKey: 'your-ingest-key',           // the public ingest key, nothing else
+    endpoint: 'https://funnelbarn.yourdomain.com',
+    projectName: 'my-website',
+    flags: { 'new-checkout': false },    // loaded before the first render
+  }),
+);
+
+const client = OpenFeature.getClient();
+if (client.getBooleanValue('new-checkout', false)) {
+  // the new checkout
+}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `apiKey`, `endpoint` | required | the same public ingest key and base URL as the analytics SDK |
+| `projectName` | none | sent as `x-funnelbarn-project` |
+| `flags` | none | flags to load up front, each with the default the page uses |
+| `timeoutMs` | 2000 | the longest one lookup may take |
+| `flagKind` | none | `"experiment"` or `"config"`: what a flag unknown to the server is registered as |
+
+How it behaves:
+
+- **The default always wins on failure.** A timeout, an outage, an unknown flag
+  or a value of the wrong type gives your default plus an OpenFeature error code
+  (`FLAG_NOT_FOUND`, `TYPE_MISMATCH` or `GENERAL`). FunnelBarn being down delays
+  nothing beyond `timeoutMs`, and a failed lookup is not repeated for 30 seconds.
+- **The web SDK reads flags synchronously**, so the provider answers from memory.
+  A flag that is not loaded yet answers your default at once, loads in the
+  background and then emits `PROVIDER_CONFIGURATION_CHANGED`, which re-renders
+  the OpenFeature React hooks. List the flags a page needs in `flags` to have
+  their values before the first render.
+- **The targeting key travels with the lookup.** The server buckets on it and
+  records the exposure once per lookup. The provider looks a flag up once per
+  context, however often the page reads it.
+- **Changing the context** with `OpenFeature.setContext` loads the listed flags
+  again for the new context.
+- **Nothing is stored in the browser.** No localStorage, sessionStorage or
+  cookies; the values live in memory until the page closes or the context changes.
+- **Values refresh on reload or on a context change.** A config flag changed in the
+  dashboard reaches an open page at the next one.
 
 ## API
 

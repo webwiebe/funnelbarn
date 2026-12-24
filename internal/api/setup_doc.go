@@ -11,7 +11,7 @@ import (
 // jsSDKVersion is the @funnelbarn/js release the setup guide installs.
 // TestJSSDKVersionMatchesPackageJSON keeps it equal to sdks/js/package.json,
 // so a version bump that forgets this constant fails CI.
-const jsSDKVersion = "1.3.0"
+const jsSDKVersion = "1.4.0"
 
 // jsSDKInstallURL is the tarball the release-js-sdk job attaches to the
 // funnelbarn-js-v<version> GitHub release (#326).
