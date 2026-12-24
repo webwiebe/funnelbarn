@@ -7,12 +7,17 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/wiebe-xyz/funnelbarn/internal/writewatch"
 )
 
 const (
 	// batchSize bounds one indexing transaction: the write pool has a single
 	// connection, and ingest waits while it is held.
 	batchSize = 500
+	// writeBudget bounds how long one batch keeps the write connection. What
+	// is not read by then waits for the next batch.
+	writeBudget = time.Second
 	// rewindRows is how far the indexer reads again when the row under its
 	// cursor has gone. SQLite may reuse the rowids of deleted newest rows.
 	rewindRows = 10000
@@ -28,12 +33,14 @@ type Indexer struct {
 	db        *sql.DB
 	retention int // days; 0 keeps everything
 	lastPurge time.Time
+	budget    time.Duration // per batch
+	behind    bool          // the last step left events unread
 }
 
 // NewIndexer returns an indexer over the write pool, keeping retentionDays of
 // derived rows.
 func NewIndexer(db *sql.DB, retentionDays int) *Indexer {
-	return &Indexer{db: db, retention: retentionDays}
+	return &Indexer{db: db, retention: retentionDays, budget: writeBudget}
 }
 
 // Run indexes until ctx ends. It reads batch after batch while behind, with a
@@ -49,7 +56,8 @@ func (x *Indexer) Run(ctx context.Context) {
 
 // tick does one round of work and returns how long to wait before the next.
 func (x *Indexer) tick(ctx context.Context) time.Duration {
-	read, err := x.Step(ctx)
+	defer writewatch.Job("page indexer")()
+	_, err := x.Step(ctx)
 	rolled := 0
 	if err == nil {
 		rolled, err = x.Rollup(ctx)
@@ -65,19 +73,22 @@ func (x *Indexer) tick(ctx context.Context) time.Duration {
 	case err != nil:
 		slog.Error("page indexer", "err", err)
 		return errorWait
-	case read == batchSize || rolled == rollupLimit:
+	case x.behind || rolled == rollupLimit:
 		return catchUpWait
 	}
 	return idleWait
 }
 
 // Step indexes the next batch of events in one transaction and returns how many
-// it read.
+// it read. A batch ends early when it has held the write connection for its
+// budget, after at least one event.
 func (x *Indexer) Step(ctx context.Context) (read int, err error) {
 	tx, err := beginWrite(ctx, x.db)
 	if err != nil {
 		return 0, fmt.Errorf("begin: %w", err)
 	}
+	x.behind = false
+	started := time.Now()
 	defer func() {
 		if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) && err == nil {
 			err = rbErr
@@ -95,12 +106,17 @@ func (x *Indexer) Step(ctx context.Context) (read int, err error) {
 	if len(batch) == 0 {
 		return 0, nil
 	}
+	done := 0
 	for _, ev := range batch {
+		if done > 0 && time.Since(started) >= x.budget {
+			break
+		}
 		if err := apply(ctx, tx, ev); err != nil {
 			return 0, fmt.Errorf("index event %s: %w", ev.id, err)
 		}
+		done++
 	}
-	last := batch[len(batch)-1]
+	last := batch[done-1]
 	const save = `INSERT INTO page_cursor (id, last_rowid, event_id) VALUES (1, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET last_rowid = excluded.last_rowid, event_id = excluded.event_id`
 	if _, err := tx.ExecContext(ctx, save, last.rowid, last.id); err != nil {
@@ -109,7 +125,8 @@ func (x *Indexer) Step(ctx context.Context) (read int, err error) {
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("commit: %w", err)
 	}
-	return len(batch), nil
+	x.behind = done < len(batch) || len(batch) == batchSize
+	return done, nil
 }
 
 // beginWrite starts a transaction that holds the write lock before its first

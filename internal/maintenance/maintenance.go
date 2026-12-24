@@ -18,6 +18,7 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/repository"
 	"github.com/wiebe-xyz/funnelbarn/internal/spool"
 	"github.com/wiebe-xyz/funnelbarn/internal/tracing"
+	"github.com/wiebe-xyz/funnelbarn/internal/writewatch"
 )
 
 // StartupDelay is how long after boot the first maintenance pass
@@ -81,6 +82,7 @@ type maintenancePass struct {
 func (p *maintenancePass) step(name string, fn func(ctx context.Context, span trace.Span)) {
 	stepCtx, span := tracing.StartSpan(p.ctx, "maintenance.purge."+name)
 	defer span.End()
+	defer writewatch.Job("maintenance " + name)()
 	fn(stepCtx, span)
 }
 
