@@ -16,6 +16,7 @@ import {
   normaliseEndpoint, shouldRecordPath,
 } from "./helpers.js";
 import { clearRecordingState, resumeRecordingState, saveRecordingState } from "./recording-state.js";
+import { CONTENTEDITABLE_SELECTOR, inputMasker } from "./recording-mask.js";
 import { installTraceCapture } from "./trace-capture.js";
 import { postJSON } from "./http-fallback.js";
 import { EngagementTracker } from "./engagement.js";
@@ -124,7 +125,9 @@ export class FunnelBarnClient {
         this.startRecording(options.recordingChunkMs);
       }
       // Fetch server recording config and apply overrides (does not block init).
-      this.applyServerRecordingConfig(options.recordingChunkMs).catch(() => {});
+      if (!options.disableRecording) {
+        this.applyServerRecordingConfig(options.recordingChunkMs).catch(() => {});
+      }
 
       observePerformance("largest-contentful-paint", (list) => {
         const entries = list.getEntries();
@@ -290,6 +293,9 @@ export class FunnelBarnClient {
 
 
   private startRecording(chunkMs?: number): void {
+    // The one place a recording starts, so a page that rules recording out is
+    // honoured for the local option, the server config and a resumed recording.
+    if (this.recordingOptions.disableRecording) return;
     if (this.rrwebStop) return; // already running
 
     // Resume the same recording across a full-page navigation when a recent
@@ -327,7 +333,11 @@ export class FunnelBarnClient {
           this.flushRecordingChunk().catch(() => {});
         }
       },
-      maskInputOptions: { password: true },
+      // Mask every field by default; a site names the ones that may show.
+      maskAllInputs: true,
+      maskInputFn: inputMasker(this.recordingOptions.recordUnmaskInputs),
+      // Text typed into a contenteditable element is page text, not a field.
+      maskTextSelector: CONTENTEDITABLE_SELECTOR,
       blockClass: 'fb-block',
     });
     const interval = chunkMs ?? 10_000;

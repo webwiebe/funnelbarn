@@ -11,7 +11,7 @@ The same `@funnelbarn/js` package works server-side in Node.js. It buffers event
 ## Installation
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.1.0/funnelbarn-js-1.1.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a

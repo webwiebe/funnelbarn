@@ -91,7 +91,7 @@
     "**Module-based projects**:",
     "",
     "```bash",
-    "npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.1.0/funnelbarn-js-1.1.0.tgz",
+    "npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz",
     "```",
     "",
     "> `@funnelbarn/js` is not on the npm registry. Each version is a tarball on a GitHub release tagged `funnelbarn-js-vX.Y.Z`; swap the version in the URL for a newer one from https://github.com/webwiebe/funnelbarn/releases.",

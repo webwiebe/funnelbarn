@@ -71,7 +71,18 @@ await analytics.flush();
 | `flushInterval` | `number` | `5000` | Flush interval in ms |
 | `sessionTimeout` | `number` | `1800000` | Session idle timeout in ms |
 | `sessionMaxAge` | `number` | `86400000` | Hard cap on session lifetime in ms, regardless of activity |
+| `disableRecording` | `boolean` | `false` | Rule recording out on this page, whatever the server config says. Script tag: `data-no-recording` |
+| `recordUnmaskInputs` | `string[]` | `[]` | Field names a recording may show readable; every other input is masked |
 | `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab (see below) |
+
+#### Recording and typed text
+
+A session recording masks every input, textarea and select (one asterisk per
+character) and the text of `contenteditable` elements. Name the fields a
+recording may show with `recordUnmaskInputs: ['coupon']`. Set
+`disableRecording: true`, or add `data-no-recording` to the script tag, to rule
+recording out on a page: it never starts, whatever the server config says.
+Version 1.1.0 and earlier masked only password fields.
 
 #### Sessions that end with the tab
 

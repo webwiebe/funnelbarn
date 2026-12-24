@@ -26,7 +26,7 @@ The SDK auto-initialises from `data-api-key`, infers the endpoint from the scrip
 ### npm / yarn / pnpm
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.1.0/funnelbarn-js-1.1.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -64,6 +64,8 @@ analytics.page();
 | `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab |
 | `recording` | `boolean` | `false` | Enable session recording immediately on init (server config can also enable it) |
 | `recordingChunkMs` | `number` | `10000` | How often (ms) a recording chunk is flushed to the server |
+| `disableRecording` | `boolean` | `false` | Rule recording out on this page: it never starts, whatever the server config says. Script tag: `data-no-recording` |
+| `recordUnmaskInputs` | `string[]` | `[]` | Field names (`name` attribute) a recording may show readable; every other field stays masked |
 | `recordInclude` | `string[]` | — | URL path glob patterns to always record (e.g. `['/checkout/**']`) |
 | `recordExclude` | `string[]` | — | URL path glob patterns to never record (e.g. `['/admin/**']`) |
 
@@ -198,7 +200,15 @@ const analytics = new FunnelBarnClient({
 
 `recordInclude` and `recordExclude` are checked first. Server-side rules (set from the dashboard) are applied next. If no rule matches, the page is recorded by default.
 
-To mask sensitive input fields, add the `fb-block` CSS class to any element and its contents will be hidden in the recording.
+A recording masks what a visitor types. Every input, textarea and select shows one asterisk per character, and the text of a `contenteditable` element is masked. A site opts a field out by name with `recordUnmaskInputs: ['coupon']`; there is no switch to unmask every field. Before 1.2.0 only password fields were masked. To hide a whole element and its contents, add the `fb-block` CSS class to it.
+
+### Ruling recording out on a page
+
+`disableRecording: true`, or `data-no-recording` on the script tag, stops the client from ever recording on that page. It wins over `recording: true`, `data-recording="true"` and the project's recording setting, and the client does not fetch the recording config. Use it on a site whose privacy statement excludes session recording, so no server setting can switch it on.
+
+```html
+<script src="https://your-funnelbarn-instance/sdk.js" data-api-key="fb_xxx" data-no-recording defer></script>
+```
 
 ## TypeScript
 
