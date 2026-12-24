@@ -111,6 +111,7 @@ jobs:
           golangci-lint run ./...
           # The SDKs are modules of their own, which ./... does not reach.
           (cd sdks/go && golangci-lint run ./...)
+          (cd sdks/go/openfeature && golangci-lint run ./...)
           (cd sdks/go-bugbarn && golangci-lint run ./...)
 
   go-test:
@@ -201,7 +202,7 @@ jobs:
         with:
           go-version: '1.27.5'
           # The SDK has no third-party dependencies, so there is no go.sum for
-          # setup-go's cache to key on.
+          # setup-go's cache to key on (the provider module has one, and is small).
           cache: false
 
       - name: go fmt
@@ -221,6 +222,20 @@ jobs:
       - name: Go SDK tests with race detector
         working-directory: sdks/go
         run: go test -race -count=1 ./...
+
+      # The OpenFeature provider is its own module (sdks/go/openfeature) so the
+      # SDK itself keeps no third-party dependency.
+      - name: OpenFeature provider go fmt, vet and tests with race detector
+        working-directory: sdks/go/openfeature
+        run: |
+          gofmt_output=$(gofmt -l .)
+          if [ -n "$gofmt_output" ]; then
+            echo "Files not formatted:"
+            echo "$gofmt_output"
+            exit 1
+          fi
+          go vet ./...
+          go test -race -count=1 ./...
 
   frontend-lint:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

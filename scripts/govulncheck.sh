@@ -16,7 +16,7 @@ if [ -z "$bin" ]; then
 fi
 
 status=0
-for mod in . sdks/go sdks/go-bugbarn; do
+for mod in . sdks/go sdks/go/openfeature sdks/go-bugbarn; do
   echo "== govulncheck ${mod} ($(cd "$mod" && go version))"
   if ! (cd "$mod" && "$bin" ./...); then
     echo "govulncheck found a reachable vulnerability in ${mod}" >&2
