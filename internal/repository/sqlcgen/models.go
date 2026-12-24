@@ -153,6 +153,66 @@ type InstanceSetting struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type PageCursor struct {
+	ID        int64  `json:"id"`
+	LastRowid int64  `json:"last_rowid"`
+	EventID   string `json:"event_id"`
+}
+
+type PageDaily struct {
+	ProjectID       string `json:"project_id"`
+	Environment     string `json:"environment"`
+	Day             string `json:"day"`
+	Page            string `json:"page"`
+	Device          string `json:"device"`
+	Views           int64  `json:"views"`
+	Visits          int64  `json:"visits"`
+	ReturningVisits int64  `json:"returning_visits"`
+	Entries         int64  `json:"entries"`
+	Exits           int64  `json:"exits"`
+	Engaged         int64  `json:"engaged"`
+	Bounces         int64  `json:"bounces"`
+}
+
+type PageDirty struct {
+	ProjectID   string `json:"project_id"`
+	Environment string `json:"environment"`
+	Day         string `json:"day"`
+	Page        string `json:"page"`
+}
+
+type PageVisit struct {
+	ID              int64         `json:"id"`
+	EventID         string        `json:"event_id"`
+	ProjectID       string        `json:"project_id"`
+	Environment     string        `json:"environment"`
+	SessionID       string        `json:"session_id"`
+	PageViewID      string        `json:"page_view_id"`
+	UserIDHash      string        `json:"user_id_hash"`
+	Page            string        `json:"page"`
+	OccurredAt      time.Time     `json:"occurred_at"`
+	Day             string        `json:"day"`
+	Source          string        `json:"source"`
+	UtmSource       string        `json:"utm_source"`
+	UtmMedium       string        `json:"utm_medium"`
+	UtmCampaign     string        `json:"utm_campaign"`
+	PreviousPage    string        `json:"previous_page"`
+	NextPage        string        `json:"next_page"`
+	Device          string        `json:"device"`
+	Browser         string        `json:"browser"`
+	Os              string        `json:"os"`
+	Country         string        `json:"country"`
+	ConnectionClass string        `json:"connection_class"`
+	ColorScheme     string        `json:"color_scheme"`
+	IsEntry         int64         `json:"is_entry"`
+	IsExit          int64         `json:"is_exit"`
+	ReturningVisit  int64         `json:"returning_visit"`
+	Engaged         int64         `json:"engaged"`
+	TtfbMs          sql.NullInt64 `json:"ttfb_ms"`
+	FcpMs           sql.NullInt64 `json:"fcp_ms"`
+	LcpMs           sql.NullInt64 `json:"lcp_ms"`
+}
+
 type Project struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`

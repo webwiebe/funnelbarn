@@ -30,6 +30,9 @@ var mergeTables = []string{
 	"api_keys",
 	"project_health",
 	"project_recording_settings",
+	"page_visits",
+	"page_daily",
+	"page_dirty",
 }
 
 // MergeTableCount is the outcome for one table of a project merge.
@@ -93,6 +96,12 @@ func (s *Store) MergeProjects(ctx context.Context, from, to domain.Project, env 
 	return report, nil
 }
 
+// remarkPageTotals marks the page days both projects had totals for. The
+// source's row stayed behind, so the indexer recounts the target's from its
+// visits, which all moved.
+const remarkPageTotals = `INSERT OR IGNORE INTO page_dirty (project_id, environment, day, page)
+	SELECT ?, environment, day, page FROM page_daily WHERE project_id = ?`
+
 // moveAll moves every merge table and the cross-project funnels, recording the
 // counts in report.
 func moveAll(ctx context.Context, tx *sql.Tx, report *MergeReport, from, to string) error {
@@ -102,6 +111,9 @@ func moveAll(ctx context.Context, tx *sql.Tx, report *MergeReport, from, to stri
 			return fmt.Errorf("merge projects: %s: %w", table, err)
 		}
 		report.Tables = append(report.Tables, count)
+	}
+	if _, err := tx.ExecContext(ctx, remarkPageTotals, to, from); err != nil {
+		return fmt.Errorf("merge projects: page totals: %w", err)
 	}
 	n, err := repointCanonicalFunnels(ctx, tx, from, to)
 	if err != nil {

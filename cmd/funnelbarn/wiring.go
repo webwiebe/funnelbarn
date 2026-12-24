@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/features/agents"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 
 	selfsdk "github.com/webwiebe/funnelbarn/sdks/go"
 	bb "github.com/wiebe-xyz/bugbarn-go"
@@ -283,6 +284,7 @@ func newServerConfig(ctx context.Context, cfg config.Config, version string, d d
 		RecordingStats:        service.NewRecordingStatsService(store),
 		ProjectHealth:         d.health,
 		Agents:                agents.New(store.DB(), store.ReadDB()),
+		Pages:                 pages.NewReadStore(store.ReadDB()),
 		FlagAutoRegisterMax:   cfg.AutoRegisterMaxFlags,
 		Commands:              d.commands,
 		ReadPoolWait:          func() time.Duration { return store.ReadDB().Stats().WaitDuration },

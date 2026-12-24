@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Settings, LogOut, User, UserCog, Flag, Radio, Lightbulb, PlugZap, Globe, ListOrdered, Filter, Shuffle, Bot } from 'lucide-react'
+import { Settings, LogOut, User, UserCog, Flag, Radio, Lightbulb, PlugZap, Globe, ListOrdered, Filter, Shuffle, Bot, FileText } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { ProjectPicker } from '../ui/ProjectPicker'
 import { type Project } from '../../lib/api'
@@ -26,6 +26,7 @@ function overflowLinks(projectId?: string) {
     { to: '/overview/events', label: 'All Events', icon: ListOrdered },
     { to: '/overview/funnels', label: 'Cross-site Funnels', icon: Filter },
     { to: '/event-mapping', label: 'Event Normalization', icon: Shuffle },
+    { to: scoped('pages'), label: 'Pages', icon: FileText },
     { to: scoped('flags'), label: 'Flags', icon: Flag },
     { to: scoped('live'), label: 'Live', icon: Radio },
     { to: scoped('insights'), label: 'Insights', icon: Lightbulb },
