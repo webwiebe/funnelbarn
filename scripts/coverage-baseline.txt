@@ -15,6 +15,7 @@ internal/enrich	91
 internal/environment	100
 internal/features/abtests	82
 internal/features/agents	91
+internal/features/pages	83
 internal/features/segments	81
 internal/features/widgets	78
 internal/geoip	50

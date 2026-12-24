@@ -6,6 +6,7 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
 	"github.com/wiebe-xyz/funnelbarn/internal/config"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 	"github.com/wiebe-xyz/funnelbarn/internal/ingest/pipeline"
 	"github.com/wiebe-xyz/funnelbarn/internal/maintenance"
 	"github.com/wiebe-xyz/funnelbarn/internal/repository"
@@ -23,6 +24,8 @@ func startWorker(ctx context.Context, cfg config.Config, store *repository.Store
 		bblog.Go("background-worker", func() {
 			pipeline.RunWorker(ctx, cfg, eventSpool, applier, ingestQ, workerJobs(cfg, store, recordings))
 		})
+		indexer := pages.NewIndexer(store.DB(), cfg.EventRetentionDays)
+		bblog.Go("page-indexer", func() { indexer.Run(ctx) })
 		return nil, nil
 	}
 

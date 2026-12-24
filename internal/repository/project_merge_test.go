@@ -43,6 +43,13 @@ func seedProject(t *testing.T, db *sql.DB, projectID, tag, flagKey, sessionID, r
 		{`INSERT INTO api_keys (id, project_id, name, key_hash) VALUES (?, ?, ?, ?)`, []any{"key-" + tag, projectID, "Key " + tag, "hash-" + tag}},
 		{`INSERT INTO project_health (project_id) VALUES (?)`, []any{projectID}},
 		{`INSERT INTO project_recording_settings (project_id) VALUES (?)`, []any{projectID}},
+		{`INSERT INTO page_visits (event_id, project_id, environment, session_id, page, occurred_at, day, is_entry, is_exit)
+			VALUES (?, ?, 'production', ?, ?, '2026-11-01 10:00:00', '2026-11-01', 1, 1)`,
+			[]any{"ev-" + tag, projectID, sessionID, "site.test/" + tag}},
+		{`INSERT INTO page_daily (project_id, environment, day, page, device, views, visits, returning_visits, entries, exits, engaged, bounces)
+			VALUES (?, 'production', '2026-11-01', ?, 'desktop', 1, 1, 0, 1, 1, 0, 1)`, []any{projectID, "site.test/" + tag}},
+		{`INSERT INTO page_dirty (project_id, environment, day, page) VALUES (?, 'production', '2026-11-02', ?)`,
+			[]any{projectID, "site.test/" + tag}},
 	}
 	for _, s := range stmts {
 		_, err := db.Exec(s.q, s.args...)
@@ -139,7 +146,7 @@ func TestMergeProjects_MovesEveryTableAndKeepsEveryColumn(t *testing.T) {
 	before := map[string][]string{}
 	for _, table := range []string{"events", "sessions", "recordings", "recording_traces", "funnels", "segments",
 		"ab_tests", "dashboard_widgets", "feature_flags", "flag_evaluations", "event_name_mappings",
-		"api_keys", "project_health", "project_recording_settings"} {
+		"api_keys", "project_health", "project_recording_settings", "page_visits", "page_daily", "page_dirty"} {
 		before[table] = tableRows(t, db, table)
 	}
 
@@ -211,6 +218,23 @@ func TestMergeProjects_LeavesRowsTheTargetAlreadyHolds(t *testing.T) {
 	require.Equal(t, 1, countByProject(t, db, "feature_flags", from.ID))
 	require.Equal(t, 1, countByProject(t, db, "feature_flags", to.ID))
 	require.Equal(t, 2, countByProject(t, db, "events", to.ID))
+}
+
+func TestMergeProjects_MarksPageTotalsBothProjectsHad(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	db := s.DB()
+	from, to := mustProject(t, s, "src"), mustProject(t, s, "dst")
+	for _, p := range []domain.Project{from, to} {
+		_, err := db.Exec(`INSERT INTO page_daily (project_id, environment, day, page, device, views, visits,
+			returning_visits, entries, exits, engaged, bounces)
+			VALUES (?, 'production', '2026-11-01', 'site.test/', 'desktop', 1, 1, 0, 1, 1, 0, 1)`, p.ID)
+		require.NoError(t, err)
+	}
+
+	_, err := s.MergeProjects(ctx, from, to, "", false)
+	require.NoError(t, err)
+	require.Equal(t, 1, countByProject(t, db, "page_dirty", to.ID))
 }
 
 func TestMergeProjects_DryRunChangesNothingAndReportsTheRealCounts(t *testing.T) {
