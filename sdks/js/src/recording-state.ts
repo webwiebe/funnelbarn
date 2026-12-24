@@ -1,3 +1,4 @@
+import { generateSessionID } from "./helpers.js";
 import { RECORDING_STATE_KEY } from "./types.js";
 import type { RecordingState } from "./types.js";
 
@@ -34,6 +35,19 @@ export function resumeRecordingState(sessionTimeout: number): RecordingState | n
   } catch {
     return null;
   }
+}
+
+// The recording this page load writes to. A recent one saved on the previous
+// page's unload is resumed (same recording_id, increasing chunk_index), so a
+// visitor's journey is one replay; the new page's full snapshot becomes a later
+// chunk that the player re-anchors on. Otherwise a new one starts at chunk 0.
+export function openRecording(sessionTimeout: number) {
+  const saved = resumeRecordingState(sessionTimeout);
+  if (saved) {
+    return { ...saved, startMs: Date.now() - saved.elapsedMs, resumed: true };
+  }
+  const startedAt = new Date().toISOString();
+  return { id: generateSessionID(), chunkIndex: 0, startedAt, startMs: Date.now(), resumed: false };
 }
 
 export function clearRecordingState(): void {
