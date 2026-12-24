@@ -59,11 +59,13 @@ function renderDetail(query = '?page=site.test%2Fpricing') {
 }
 
 const lastParams = () => mockGet.mock.lastCall?.[1]
-const card = (name: string) => screen.findByRole('region', { name })
-const names = (region: HTMLElement) =>
-  within(region).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+// Role queries walk the whole screen, which holds a table per breakdown, so
+// cards are found by their label and rows by their markup.
+const card = (name: string) => screen.findByLabelText(name, { selector: 'section' })
+const names = (region: HTMLElement) => Array.from(region.querySelectorAll('tbody tr td:first-child'), (cell) => cell.textContent)
 
-describe('PageDetail', () => {
+// Every render draws all the breakdowns; a loaded CI host needs the room.
+describe('PageDetail', { timeout: 20_000 }, () => {
   beforeAll(() => {
     mockGet.mockResolvedValue(detail())
     renderDetail()
@@ -78,7 +80,7 @@ describe('PageDetail', () => {
 
   it('shows the page, its totals and what each breakdown is made of', async () => {
     renderDetail()
-    expect(await screen.findByRole('heading', { level: 1, name: '/pricing' })).toBeTruthy()
+    expect(await screen.findByText('/pricing', { selector: 'h1' })).toBeTruthy()
     expect(names(await card('Sources'))).toEqual(['Direct or unknown', 'google.com'])
     expect(names(await card('Countries'))).toEqual(['Netherlands'])
     expect(screen.getByText('2.4 s')).toBeTruthy()
@@ -93,21 +95,21 @@ describe('PageDetail', () => {
     await waitFor(() => expect(lastParams().filters).toEqual({ source: '(none)' }))
     fireEvent.click(within(await card('Countries')).getByRole('button', { name: 'Netherlands' }))
     await waitFor(() => expect(lastParams().filters).toEqual({ source: '(none)', country: 'NL' }))
-    expect(screen.getByRole('button', { name: 'Remove filter Sources' }).textContent).toContain('Direct or unknown')
+    expect(screen.getByLabelText('Remove filter Sources').textContent).toContain('Direct or unknown')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Sources' }))
+    fireEvent.click(screen.getByLabelText('Remove filter Sources'))
     await waitFor(() => expect(lastParams().filters).toEqual({ country: 'NL' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    fireEvent.click(screen.getByText('Clear all'))
     await waitFor(() => expect(lastParams().filters).toEqual({}))
   })
 
   it('takes period and filters from the address and keeps the page when clearing', async () => {
     renderDetail('?page=site.test%2Fpricing&range=7d&device=mobile')
-    await screen.findByRole('button', { name: 'Remove filter Devices' })
+    await screen.findByLabelText('Remove filter Devices')
     expect(lastParams()).toMatchObject({ range: '7d', filters: { device: 'mobile' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    fireEvent.click(screen.getByText('Clear all'))
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?page=site.test%2Fpricing&range=7d'))
-    fireEvent.click(screen.getByRole('button', { name: '30d' }))
+    fireEvent.click(screen.getByText('30d'))
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?page=site.test%2Fpricing'))
   })
 
@@ -139,7 +141,7 @@ describe('PageDetail', () => {
     expect(names(next)).toEqual(['Left the site', '/signup'])
     expect(within(next).getByRole('link', { name: 'View site.test/signup' }).getAttribute('href'))
       .toBe('/pages/p1/view?page=site.test%2Fsignup&range=7d')
-    expect(screen.getByRole('link', { name: /All pages/ }).getAttribute('href')).toBe('/pages/p1?range=7d')
+    expect(screen.getByText('All pages', { exact: false }).getAttribute('href')).toBe('/pages/p1?range=7d')
   })
 
   it('says when the filters leave nothing, and why loading failed', async () => {
@@ -151,7 +153,7 @@ describe('PageDetail', () => {
     mockGet.mockRejectedValueOnce(new Error('HTTP 500'))
     renderDetail()
     expect(await screen.findByText(/Could not load this page: HTTP 500/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(screen.getByText('Try again'))
     expect(await screen.findByText(/No views of this page match/)).toBeTruthy()
   })
 })

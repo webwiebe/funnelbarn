@@ -44,7 +44,8 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ### Overview (slice 3)
 
-- **FR-030**: Graphs of the busiest pages, and lists of pages with low engagement and high exit rate, counting only pages with enough views to mean something.
+- **FR-030**: Above the list: views and visits per day, the busiest pages, the pages where most visitors who landed left at once, and the pages that least often engaged. The last two count a page only from 10 entries or 10 views. They follow the list's period, device and search.
+- **FR-031**: `GET /api/v1/projects/{id}/pages/overview` returns it from the daily totals, to a session or a key with `analytics:read`.
 
 ### Recordings (slice 4)
 
@@ -71,12 +72,13 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
+- FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| Only the data, the page list and the page screen (FR-001 to FR-025) exist. | The overview graphs, recordings, visitors and new signals of FR-030 onwards are not built yet (#689). |
+| Only the data, the page list, the page screen and the overview (FR-001 to FR-031) exist. | The recordings, visitors and new signals of FR-040 onwards are not built yet (#689). |
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The list shows returning visits and no visitor count. | FR-045 is not met. |
 | The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |

@@ -1,12 +1,13 @@
 import { useCallback, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
+import { PageOverview } from '../components/pages/PageOverview'
 import { PageFilterBar } from '../components/pages/PageFilterBar'
 import { PageStats } from '../components/pages/PageStats'
 import { pageColumns } from '../components/pages/columns'
 import { DataTable } from '../components/ui/DataTable'
 import { Pager } from '../components/ui/Pager'
-import { listPages, type PageListing } from '../lib/api.pages'
+import { getPageOverview, listPages, type PageListing } from '../lib/api.pages'
 import { useProjects } from '../lib/projects'
 import { usePageFilters, type PageFilters } from '../lib/usePageFilters'
 import { usePageData } from '../lib/usePageData'
@@ -75,6 +76,9 @@ export default function Pages() {
   const { selectedEnvironment } = useProjects()
   const { filters, setFilters } = usePageFilters()
   const { data, loading, error, retry } = usePageData(projectId, { ...filters, environment: selectedEnvironment }, listPages)
+  // The overview follows the filters, and not the table's sort and position.
+  const { range, device, q } = filters
+  const overview = usePageData(projectId, { range, device, q, environment: selectedEnvironment }, getPageOverview)
   const search = useCallback((q: string) => setFilters({ q }), [setFilters])
   const filtered = Boolean(filters.q || filters.device)
 
@@ -101,6 +105,9 @@ export default function Pages() {
         {data && (
           <div aria-busy={loading} style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
             <PageStats pages={data.total} totals={data.totals} />
+            {data.total > 0 && overview.data && (
+              <PageOverview data={overview.data} href={(page) => detailHref(projectId ?? '', page, filters)} />
+            )}
             <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden' }}>
               {data.total === 0
                 ? <Empty filtered={filtered} onClear={() => setFilters({ q: '', device: '' })} />
