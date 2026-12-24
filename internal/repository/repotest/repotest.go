@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/repository"
 )
@@ -39,6 +40,31 @@ func Path(t testing.TB, name string) string {
 	return path
 }
 
+// closeTimeout is how long Close waits for a connection that is still in use.
+const closeTimeout = 30 * time.Second
+
+// Close closes s and waits until its last connection has closed. sql.DB.Close
+// returns while a query is still running, such as one from a goroutine the code
+// under test left behind, and that connection keeps writing in the test's
+// TempDir while TempDir is being removed.
+func Close(t testing.TB, s *repository.Store) {
+	t.Helper()
+	closeWithin(t, s, closeTimeout)
+}
+
+func closeWithin(t testing.TB, s *repository.Store, timeout time.Duration) {
+	t.Helper()
+	_ = s.Close()
+	deadline := time.Now().Add(timeout)
+	for s.DB().Stats().OpenConnections+s.ReadDB().Stats().OpenConnections > 0 {
+		if time.Now().After(deadline) {
+			t.Errorf("repotest: a connection is still open %s after Close", timeout)
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // Open opens a store on a fresh copy of the migrated database and closes it
 // when the test ends.
 func Open(t testing.TB) *repository.Store {
@@ -48,7 +74,7 @@ func Open(t testing.TB) *repository.Store {
 	if err != nil {
 		t.Fatalf("repotest: repository.Open(%s): %v", path, err)
 	}
-	t.Cleanup(func() { _ = s.Close() })
+	t.Cleanup(func() { Close(t, s) })
 	return s
 }
 

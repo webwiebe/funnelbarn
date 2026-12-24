@@ -32,7 +32,7 @@ func openMemoryStore(t *testing.T) *repository.Store {
 	if err != nil {
 		t.Fatalf("repository.Open: %v", err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() { repotest.Close(t, s) })
 	return s
 }
 
