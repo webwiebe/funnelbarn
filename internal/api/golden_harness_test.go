@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/features/agents"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/auth"
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
@@ -134,6 +135,7 @@ func newGoldenServer(t *testing.T, store *repository.Store, health ports.Project
 		Recordings:          recordingsSvc,
 		ProjectHealth:       healthSvc,
 		Agents:              agents.New(store.DB(), store.ReadDB()),
+		Pages:               pages.NewReadStore(store.ReadDB()),
 		InstanceSettings:    service.NewInstanceSettingsService(store),
 		Privacy:             service.NewPrivacyService(store),
 		RecordingSettings:   service.NewRecordingSettingsService(store),

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/features/agents"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 
 	"github.com/alicebob/miniredis/v2"
 
@@ -141,6 +142,7 @@ func redisGoldenServer(t *testing.T, deps goldenDeps) goldenTarget {
 		APIKeys:             service.NewAPIKeyService(store),
 		Widgets:             widgets.New(store.DB(), store.ReadDB()),
 		Agents:              agents.New(store.DB(), store.ReadDB()),
+		Pages:               pages.NewReadStore(store.ReadDB()),
 		Segments:            segments.New(store.DB(), store.ReadDB()),
 		Recordings:          service.NewRecordingService(store, store, store, deps.Recordings),
 		ProjectHealth:       healthSvc,

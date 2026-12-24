@@ -8,6 +8,7 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/command"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/abtests"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/agents"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/segments"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/widgets"
 	"github.com/wiebe-xyz/funnelbarn/internal/ingest"
@@ -125,6 +126,8 @@ type ServerConfig struct {
 	RecordingStats    service.RecordingStats
 	ProjectHealth     service.ProjectHealth
 	Agents            agents.API
+	// Pages answers the page insight screens; nil leaves their routes out.
+	Pages pages.API
 
 	// SpanRelay forwards the dashboard's own browser spans to SpanBarn. Nil when
 	// telemetry export is not configured; the endpoint then accepts and drops.

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/domain"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 	"github.com/wiebe-xyz/funnelbarn/internal/repository"
 )
 
@@ -133,7 +134,28 @@ func seedGolden(t *testing.T, store *repository.Store, storage *memStorage) *gol
 	seedGoldenEntities(t, store, storage, s)
 	goldenNormalizeTimes(t, store)
 	seedGoldenEvaluations(t, store, s)
+	indexGoldenPages(t, store)
 	return s
+}
+
+// indexGoldenPages runs the page indexer once over the seeded events, as the
+// writer does in the background.
+func indexGoldenPages(t *testing.T, store *repository.Store) {
+	t.Helper()
+	ctx := context.Background()
+	indexer := pages.NewIndexer(store.DB(), 0)
+	for read := 1; read > 0; {
+		var err error
+		if read, err = indexer.Step(ctx); err != nil {
+			t.Fatalf("index pages: %v", err)
+		}
+	}
+	for rolled := 1; rolled > 0; {
+		var err error
+		if rolled, err = indexer.Rollup(ctx); err != nil {
+			t.Fatalf("roll up pages: %v", err)
+		}
+	}
 }
 
 var (

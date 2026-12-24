@@ -1,0 +1,51 @@
+{
+  "body": {
+    "limit": 50,
+    "offset": 0,
+    "pages": [
+      {
+        "bounce_rate": 0.5,
+        "bounces": 20,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 40,
+        "exit_rate": 0.5,
+        "exits": 20,
+        "page": "acme.example/",
+        "returning_visits": 0,
+        "views": 40,
+        "visits": 40
+      },
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 0,
+        "exit_rate": 1,
+        "exits": 20,
+        "page": "acme.example/pricing",
+        "returning_visits": 0,
+        "views": 20,
+        "visits": 20
+      }
+    ],
+    "total": 2,
+    "totals": {
+      "bounce_rate": 0.5,
+      "bounces": 20,
+      "engaged": 0,
+      "engagement_rate": 0,
+      "entries": 40,
+      "exit_rate": 0.6666666666666666,
+      "exits": 40,
+      "returning_visits": 0,
+      "views": 60,
+      "visits": 60
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "status": 200
+}

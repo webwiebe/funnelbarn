@@ -1,0 +1,38 @@
+{
+  "body": {
+    "limit": 50,
+    "offset": 0,
+    "pages": [
+      {
+        "bounce_rate": null,
+        "bounces": 0,
+        "engaged": 0,
+        "engagement_rate": 0,
+        "entries": 0,
+        "exit_rate": 1,
+        "exits": 5,
+        "page": "acme.example/pricing",
+        "returning_visits": 0,
+        "views": 5,
+        "visits": 5
+      }
+    ],
+    "total": 1,
+    "totals": {
+      "bounce_rate": null,
+      "bounces": 0,
+      "engaged": 0,
+      "engagement_rate": 0,
+      "entries": 0,
+      "exit_rate": 1,
+      "exits": 5,
+      "returning_visits": 0,
+      "views": 5,
+      "visits": 5
+    }
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "status": 200
+}

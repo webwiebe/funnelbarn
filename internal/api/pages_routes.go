@@ -1,0 +1,26 @@
+package api
+
+import (
+	"github.com/wiebe-xyz/funnelbarn/internal/domain"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
+)
+
+// newPagesHandler returns nil when the server has no page queries, which leaves
+// the routes unregistered.
+func newPagesHandler(api pages.API) *pages.Handler {
+	if api == nil {
+		return nil
+	}
+	return pages.NewHandler(api)
+}
+
+// registerPageRoutes serves the page insights (specs/014). Like the other
+// read-only analytics routes they also accept a project-scoped analytics:read
+// token.
+func (s *Server) registerPageRoutes() {
+	if s.pages == nil {
+		return
+	}
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages",
+		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handleListPages", s.pages.List)))
+}

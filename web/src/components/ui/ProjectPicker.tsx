@@ -18,7 +18,7 @@ const C = {
  * Routes that take a `/:projectId` segment. Selecting a project there swaps the
  * id inline.
  */
-const PROJECT_SCOPED_BASES = new Set(['dashboard', 'funnels', 'flags', 'insights', 'live', 'flows'])
+const PROJECT_SCOPED_BASES = new Set(['dashboard', 'funnels', 'flags', 'insights', 'live', 'flows', 'pages'])
 
 /**
  * Routes that have no `/:projectId` segment but still act on the selected

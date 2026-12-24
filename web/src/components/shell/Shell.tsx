@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { BarChart2, Layers, Radio, Settings, Flag, Lightbulb, GitBranch, Video, PlugZap, Globe, Bot } from 'lucide-react'
+import { BarChart2, Layers, Radio, Settings, Flag, Lightbulb, GitBranch, Video, PlugZap, Globe, Bot, FileText } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { useProjects } from '../../lib/projects'
 import { type Project } from '../../lib/api'
@@ -26,6 +26,7 @@ function mainNavLinks(projectId?: string) {
   return [
     { to: '/overview', label: 'All Projects', icon: <Globe size={16} /> },
     { to: scoped('dashboard'), label: 'Overview', icon: <BarChart2 size={16} /> },
+    { to: scoped('pages'), label: 'Pages', icon: <FileText size={16} /> },
     { to: scoped('flows'), label: 'Flows', icon: <GitBranch size={16} /> },
     { to: scoped('funnels'), label: 'Funnels', icon: <Layers size={16} /> },
     { to: scoped('flags'), label: 'Flags', icon: <Flag size={16} /> },

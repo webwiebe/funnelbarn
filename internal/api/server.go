@@ -13,6 +13,7 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/environment"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/abtests"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/agents"
+	"github.com/wiebe-xyz/funnelbarn/internal/features/pages"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/segments"
 	"github.com/wiebe-xyz/funnelbarn/internal/features/widgets"
 	"github.com/wiebe-xyz/funnelbarn/internal/ingest"
@@ -70,6 +71,7 @@ type Server struct {
 	recordingStats      service.RecordingStats
 	projectHealth       service.ProjectHealth
 	agents              *agents.Handler
+	pages               *pages.Handler
 	flagAutoRegisterMax int
 	commands            command.Bus
 	readPoolWait        func() time.Duration
@@ -146,6 +148,7 @@ func NewServer(cfg ServerConfig) *Server {
 		recordingStats:      cfg.RecordingStats,
 		projectHealth:       cfg.ProjectHealth,
 		agents:              newAgentsHandler(cfg.Agents),
+		pages:               newPagesHandler(cfg.Pages),
 		flagAutoRegisterMax: cfg.FlagAutoRegisterMax,
 		commands:            cfg.Commands,
 		readPoolWait:        cfg.ReadPoolWait,
@@ -313,6 +316,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/sessions/active", s.requireSession(s.handleActiveSessionCount))
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/session-distributions", s.requireSession(s.handleSessionDistributions))
 	s.registerAgentRoutes()
+	s.registerPageRoutes()
 
 	// Recordings
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/recordings", s.requireSession(s.withRecordingsOr(emptyRecordingList, s.handleListRecordings)))

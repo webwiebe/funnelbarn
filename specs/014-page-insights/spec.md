@@ -30,6 +30,8 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 - **FR-010**: Every page that received a view in the range MUST be listed with views, visits, entries, exit rate and engagement rate.
 - **FR-011**: The list MUST sort on every column, search on the path, filter on device, and page at 50 rows with 25, 50, 100 and 250 to choose from.
+- **FR-012**: `GET /api/v1/projects/{id}/pages` returns one screen of the list with the totals of every matching page, to a session or a key with `analytics:read`. The range counts in whole UTC days. A rate with nothing to divide by is null and sorts last.
+- **FR-013**: The screen at `/pages/:projectId` keeps search, device, period, sort, page size and position in the URL. A change of filter or sort goes back to the first screen.
 
 ### Page detail (slice 2)
 
@@ -65,10 +67,12 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 ## Tests
 
 - FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
+- FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| Only the data (FR-001 to FR-004) exists. | The screens of FR-010 onwards are not built yet (#689). |
+| Only the data and the page list (FR-001 to FR-013) exist. | The screens of FR-020 onwards are not built yet (#689). |
+| The list shows returning visits and no visitor count. | FR-045 is not met. |
 | The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |
