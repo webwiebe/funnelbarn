@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 
 /**
- * What a session recording may hold of what a visitor types (#671).
+ * What a session recording may hold of what a visitor types (#671), and which
+ * addresses the client sends (#676).
  *
  * The page is a fixture the test serves itself from the environment's origin, so
  * the deployed /sdk.js runs for real in a real browser. The recording config and
@@ -19,10 +20,11 @@ const FIELDS = `
   <textarea id="msg" name="msg"></textarea>
   <div id="editable" contenteditable="true">start</div>`
 
-async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; configFetches: () => number }> {
+async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; events: string[]; configFetches: () => number }> {
   const chunks: string[] = []
+  const events: string[] = []
   let configFetches = 0
-  await page.route(`**${FIXTURE_PATH}`, (route) =>
+  await page.route(new RegExp(`${FIXTURE_PATH}`), (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: `<html><body>${head}${FIELDS}</body></html>` }),
   )
   await page.route('**/api/v1/recording-config', (route) => {
@@ -33,8 +35,11 @@ async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; 
     chunks.push(route.request().postData() ?? '')
     return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
   })
-  await page.route('**/api/v1/events', (route) => route.fulfill({ status: 202, contentType: 'application/json', body: '{}' }))
-  return { chunks, configFetches: () => configFetches }
+  await page.route('**/api/v1/events', (route) => {
+    events.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
+  })
+  return { chunks, events, configFetches: () => configFetches }
 }
 
 async function typeIntoFields(page: Page) {
@@ -85,4 +90,36 @@ test('a page that rules recording out records nothing, whatever the server says'
   await page.waitForTimeout(2000)
   expect(seen.configFetches()).toBe(0)
   expect(seen.chunks).toHaveLength(0)
+})
+
+test('stripQuery sends no query string or fragment in any address, and keeps the utm values', async ({ page }) => {
+  const seen = await serveFixture(page)
+  await page.goto(`${FIXTURE_PATH}?q=SearchTextAbc&utm_source=newsletter#FragmentQrs`, {
+    referer: 'https://ref.example/landing?token=RefTokenXyz',
+  })
+  await page.addScriptTag({ url: '/sdk.js' })
+  await page.evaluate(async () => {
+    const sdk = (window as unknown as { funnelbarn: { init: (o: object) => void; page: () => void; track: (n: string) => void } }).funnelbarn
+    sdk.init({
+      apiKey: 'e2e-not-a-key', endpoint: location.origin, flushInterval: 200,
+      recording: true, recordingChunkMs: 300, stripQuery: true, tracePropagate: true,
+    })
+    sdk.page()
+    sdk.track('after_search')
+    // A linked request: its address is stored with the recording's traces.
+    await fetch('/api/v1/health?token=TraceTokenQrs').catch(() => {})
+    // A chunk is sent only when the page changed since the last one.
+    document.body.append(document.createElement('hr'))
+  })
+  await expect.poll(() => seen.events.length, { timeout: 10000 }).toBeGreaterThan(0)
+  await expect.poll(() => seen.chunks.some((c) => c.includes('"traces"')), { timeout: 10000 }).toBe(true)
+
+  const sent = [...seen.events, ...seen.chunks].join('\n')
+  for (const leak of ['SearchTextAbc', 'FragmentQrs', 'RefTokenXyz', 'TraceTokenQrs']) {
+    expect(sent.includes(leak), `${leak} must not be sent`).toBe(false)
+  }
+  const pageView = seen.events.map((b) => JSON.parse(b)).find((b) => b.name === 'page_view')
+  expect(pageView.url.endsWith(FIXTURE_PATH)).toBe(true)
+  expect(pageView.referrer).toBe('https://ref.example/landing')
+  expect(pageView.utm_source).toBe('newsletter')
 })

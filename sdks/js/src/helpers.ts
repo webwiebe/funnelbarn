@@ -68,6 +68,19 @@ export function collectSessionSignals(): SessionSignals {
   return signals;
 }
 
+/**
+ * Returns an address without its query string and fragment, which is where a
+ * search text or a token travels. Works on absolute and relative addresses.
+ * With strip false it returns the address unchanged.
+ */
+export function withoutQuery(address: string, strip?: boolean): string;
+export function withoutQuery(address: string | undefined, strip?: boolean): string | undefined;
+export function withoutQuery(address: string | undefined, strip = true): string | undefined {
+  if (!address || !strip) return address;
+  const cut = address.search(/[?#]/);
+  return cut === -1 ? address : address.slice(0, cut);
+}
+
 export function detectURL(): string | undefined {
   if (typeof window !== "undefined" && window.location) {
     return window.location.href;

@@ -13,10 +13,10 @@ import { SESSION_MAX_AGE_DEFAULT, SESSION_TIMEOUT_DEFAULT } from "./types.js";
 import type { EventPayload, EventProperties, FunnelBarnOptions, RecordingRule, SessionSignals, TraceLink } from "./types.js";
 import {
   collectSessionSignals, detectReferrer, detectURL, extractUTMs, generateSessionID, generateUUID,
-  normaliseEndpoint, shouldRecordPath,
+  normaliseEndpoint, shouldRecordPath, withoutQuery,
 } from "./helpers.js";
 import { clearRecordingState, resumeRecordingState, saveRecordingState } from "./recording-state.js";
-import { CONTENTEDITABLE_SELECTOR, inputMasker } from "./recording-mask.js";
+import { maskOptions, withoutQueryInEvent } from "./recording-mask.js";
 import { installTraceCapture } from "./trace-capture.js";
 import { postJSON } from "./http-fallback.js";
 import { EngagementTracker } from "./engagement.js";
@@ -34,6 +34,7 @@ export class FunnelBarnClient {
   private readonly sessionTimeout: number;
   private readonly sessionMaxAge: number;
   private readonly useSessionStorage: boolean;
+  private readonly stripQuery: boolean;
 
   private queue: EventPayload[] = [];
   private flushTimer?: ReturnType<typeof setInterval>;
@@ -89,6 +90,7 @@ export class FunnelBarnClient {
     this.sessionTimeout = options.sessionTimeout ?? SESSION_TIMEOUT_DEFAULT;
     this.sessionMaxAge = options.sessionMaxAge ?? SESSION_MAX_AGE_DEFAULT;
     this.useSessionStorage = options.useSessionStorage ?? false;
+    this.stripQuery = options.stripQuery ?? false;
     this.recordingOptions = options;
 
     this.startFlushTimer();
@@ -217,6 +219,9 @@ export class FunnelBarnClient {
    */
   private enqueue(payload: EventPayload): void {
     if (this.environment) payload.environment = this.environment;
+    // The utm_* fields were read from the full address before it got here.
+    payload.url = withoutQuery(payload.url, this.stripQuery);
+    payload.referrer = withoutQuery(payload.referrer, this.stripQuery);
     this.queue.push(payload);
   }
 
@@ -323,7 +328,7 @@ export class FunnelBarnClient {
 
     this.rrwebStop = record({
       emit: (event) => {
-        this.rrwebBuffer.push(event);
+        this.rrwebBuffer.push(withoutQueryInEvent(event, this.stripQuery));
         // The full snapshot (type 2) is the one event the player can't replay
         // without. Flush it immediately via a normal fetch (no keepalive size
         // cap) so short visits — ones that never reach the periodic tick or
@@ -333,11 +338,7 @@ export class FunnelBarnClient {
           this.flushRecordingChunk().catch(() => {});
         }
       },
-      // Mask every field by default; a site names the ones that may show.
-      maskAllInputs: true,
-      maskInputFn: inputMasker(this.recordingOptions.recordUnmaskInputs),
-      // Text typed into a contenteditable element is page text, not a field.
-      maskTextSelector: CONTENTEDITABLE_SELECTOR,
+      ...maskOptions(this.recordingOptions.recordUnmaskInputs),
       blockClass: 'fb-block',
     });
     const interval = chunkMs ?? 10_000;
@@ -443,7 +444,7 @@ export class FunnelBarnClient {
     this.traceBuffer.push({
       trace_id: traceId,
       span_id: spanId || undefined,
-      url: url || undefined,
+      url: withoutQuery(url, this.stripQuery) || undefined,
       occurred_at: new Date().toISOString(),
     });
   }
@@ -477,7 +478,7 @@ export class FunnelBarnClient {
         events: chunk,
         started_at: this.recordingStartedAt,
         duration_ms: Date.now() - this.recordingStartMs,
-        page_url: typeof window !== 'undefined' ? window.location.href : undefined,
+        page_url: typeof window !== 'undefined' ? withoutQuery(window.location.href, this.stripQuery) : undefined,
         traces: g === 0 && traces.length ? traces : undefined,
       }),
       // keepalive has a 64 KB body limit per the Fetch spec — rrweb full

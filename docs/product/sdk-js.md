@@ -26,7 +26,7 @@ The SDK auto-initialises from `data-api-key`, infers the endpoint from the scrip
 ### npm / yarn / pnpm
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.3.0/funnelbarn-js-1.3.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -65,6 +65,7 @@ analytics.page();
 | `recording` | `boolean` | `false` | Enable session recording immediately on init (server config can also enable it) |
 | `recordingChunkMs` | `number` | `10000` | How often (ms) a recording chunk is flushed to the server |
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page: it never starts, whatever the server config says. Script tag: `data-no-recording` |
+| `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names (`name` attribute) a recording may show readable; every other field stays masked |
 | `recordInclude` | `string[]` | — | URL path glob patterns to always record (e.g. `['/checkout/**']`) |
 | `recordExclude` | `string[]` | — | URL path glob patterns to never record (e.g. `['/admin/**']`) |
@@ -201,6 +202,10 @@ const analytics = new FunnelBarnClient({
 `recordInclude` and `recordExclude` are checked first. Server-side rules (set from the dashboard) are applied next. If no rule matches, the page is recorded by default.
 
 A recording masks what a visitor types. Every input, textarea and select shows one asterisk per character, and the text of a `contenteditable` element is masked. A site opts a field out by name with `recordUnmaskInputs: ['coupon']`; there is no switch to unmask every field. Before 1.2.0 only password fields were masked. To hide a whole element and its contents, add the `fb-block` CSS class to it.
+
+### Addresses without the query string
+
+`stripQuery: true`, or `data-strip-query` on the script tag, cuts every address the client sends at the first `?` or `#`: the page `url` and the `referrer` on events (page views, tracked events, engagement, web vitals), `page_url` on a recording chunk, the page location inside the recording, and the URLs stored with linked requests. The `utm_*` fields are read from the full address first, so campaign reporting keeps working. The default is unchanged. What it does not cover: text that the page itself shows (a title, a heading, a link target in the recorded page) and values you pass in `properties`.
 
 ### Ruling recording out on a page
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { FunnelBarnClient, parseTraceparent, buildTraceparent } from '../dist/esm/index.js';
 import { extractUTMs, generateUUID } from '../dist/esm/helpers.js';
 import { randomBytes, randomHex } from '../dist/esm/trace-context.js';
-import { inputMasker, CONTENTEDITABLE_SELECTOR } from '../dist/esm/recording-mask.js';
+import { inputMasker, CONTENTEDITABLE_SELECTOR, withoutQueryInEvent } from '../dist/esm/recording-mask.js';
+import { withoutQuery } from '../dist/esm/helpers.js';
 import { splitByBudget, RECORDING_CHUNK_BUDGET_BYTES } from '../dist/esm/recording-chunks.js';
 
 // defineWritable temporarily overrides a global (e.g. window) and returns a restore fn.
@@ -846,5 +847,74 @@ describe('recording mask (#671)', () => {
       restoreFetch();
       restoreWindow();
     }
+  });
+});
+
+describe('stripQuery (#676)', () => {
+  const PAGE = 'https://shop.example/search/results?q=private+words&utm_source=newsletter&utm_campaign=spring#top';
+  const REFERRER = 'https://ref.example/landing?token=abc123';
+
+  // withBrowser stubs the window and document a page view reads its addresses from.
+  async function withBrowser(fn) {
+    const restoreWindow = defineWritable(global, 'window', {
+      location: { href: PAGE, pathname: '/search/results', search: '?q=private+words', origin: 'https://shop.example' },
+      addEventListener: () => {},
+    });
+    const restoreDocument = defineWritable(global, 'document', {
+      referrer: REFERRER, addEventListener: () => {}, removeEventListener: () => {},
+    });
+    try { return await fn(); } finally { restoreDocument(); restoreWindow(); }
+  }
+
+  async function sentBodies(options, act) {
+    return withBrowser(async () => {
+      requests = [];
+      const client = new FunnelBarnClient({ apiKey: 'k', endpoint: 'http://localhost:8080', ...options });
+      act(client);
+      await client.flush();
+      return requests.filter((r) => r.options?.body).map((r) => JSON.parse(r.options.body));
+    });
+  }
+
+  it('cuts an address at the query string and the fragment, absolute or relative', () => {
+    assert.equal(withoutQuery('https://a.test/p?q=1#x'), 'https://a.test/p');
+    assert.equal(withoutQuery('https://a.test/p#x'), 'https://a.test/p');
+    assert.equal(withoutQuery('/api/search?q=1'), '/api/search');
+    assert.equal(withoutQuery('https://a.test/p'), 'https://a.test/p');
+    assert.equal(withoutQuery(''), '');
+    assert.equal(withoutQuery(undefined), undefined);
+  });
+
+  it('sends the page address and the referrer unchanged by default', async () => {
+    const [body] = await sentBodies({}, (c) => c.page());
+    assert.equal(body.url, PAGE);
+    assert.equal(body.referrer, REFERRER);
+  });
+
+  it('sends the page address and the referrer of a page view without the query string', async () => {
+    const [body] = await sentBodies({ stripQuery: true }, (c) => c.page());
+    assert.equal(body.url, 'https://shop.example/search/results');
+    assert.equal(body.referrer, 'https://ref.example/landing');
+  });
+
+  it('keeps the utm values of a page view, read before the address is cut', async () => {
+    const [body] = await sentBodies({ stripQuery: true }, (c) => c.page());
+    assert.equal(body.utm_source, 'newsletter');
+    assert.equal(body.utm_campaign, 'spring');
+  });
+
+  it('sends the address of a tracked event without the query string and keeps its utm values', async () => {
+    const [body] = await sentBodies({ stripQuery: true }, (c) => c.track('clicked'));
+    assert.equal(body.url, 'https://shop.example/search/results');
+    assert.equal(body.utm_source, 'newsletter');
+  });
+
+  it('cuts the page address of a Meta event in a recording and leaves other events alone', () => {
+    const meta = { type: 4, data: { href: PAGE, width: 1, height: 2 } };
+    assert.deepEqual(withoutQueryInEvent(meta), { type: 4, data: { href: 'https://shop.example/search/results', width: 1, height: 2 } });
+    assert.equal(meta.data.href, PAGE, 'the original event is not modified');
+    const snapshot = { type: 2, data: { href: PAGE } };
+    assert.equal(withoutQueryInEvent(snapshot), snapshot);
+    assert.equal(withoutQueryInEvent(null), null);
   });
 });
