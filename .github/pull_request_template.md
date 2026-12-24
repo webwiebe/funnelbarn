@@ -8,6 +8,10 @@
 
 <!-- Notable implementation details, trade-offs, or follow-ups. -->
 
+## Risk
+
+<!-- One line: what breaks if this is wrong, how fast do we see it, how fast is it back. -->
+
 ## Checklist
 
 - [ ] Builds and all CI gates pass (format, vet, lint, type-check, tests)
