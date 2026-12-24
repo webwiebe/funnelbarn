@@ -74,7 +74,7 @@ func (x *Indexer) tick(ctx context.Context) time.Duration {
 // Step indexes the next batch of events in one transaction and returns how many
 // it read.
 func (x *Indexer) Step(ctx context.Context) (read int, err error) {
-	tx, err := x.db.BeginTx(ctx, nil)
+	tx, err := beginWrite(ctx, x.db)
 	if err != nil {
 		return 0, fmt.Errorf("begin: %w", err)
 	}
@@ -110,6 +110,21 @@ func (x *Indexer) Step(ctx context.Context) (read int, err error) {
 		return 0, fmt.Errorf("commit: %w", err)
 	}
 	return len(batch), nil
+}
+
+// beginWrite starts a transaction that holds the write lock before its first
+// read. A transaction that reads first fails with SQLITE_BUSY_SNAPSHOT when
+// another connection, such as Litestream, commits before its first write, and
+// busy_timeout does not cover that.
+func beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE page_cursor SET id = id WHERE 0`); err != nil {
+		return nil, errors.Join(err, tx.Rollback())
+	}
+	return tx, nil
 }
 
 // cursor returns the rowid to continue after.
