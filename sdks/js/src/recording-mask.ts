@@ -1,3 +1,5 @@
+import { withoutQuery } from "./helpers.js";
+
 // What a session recording shows of what a visitor types. Everything is masked
 // unless a site names the field.
 
@@ -17,4 +19,16 @@ export function inputMasker(unmask: string[] | undefined): (text: string, elemen
     if (name && names.has(name)) return text;
     return "*".repeat(text.length);
   };
+}
+
+const RRWEB_META_EVENT = 4;
+
+/**
+ * Returns the rrweb event with the page address of a Meta event cut at the
+ * query string. Other events pass through untouched.
+ */
+export function withoutQueryInEvent(event: unknown): unknown {
+  const e = event as { type?: number; data?: { href?: unknown } };
+  if (e?.type !== RRWEB_META_EVENT || typeof e.data?.href !== "string") return event;
+  return { ...e, data: { ...e.data, href: withoutQuery(e.data.href) } };
 }

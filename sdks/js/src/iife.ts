@@ -42,7 +42,8 @@ if (typeof document !== "undefined") {
       const environment = script.getAttribute("data-environment") ?? undefined;
       const recording = script.getAttribute("data-recording") === "true";
       const disableRecording = script.hasAttribute("data-no-recording") && script.getAttribute("data-no-recording") !== "false";
-      init({ apiKey, endpoint, projectName, environment, recording, disableRecording });
+      const stripQuery = script.hasAttribute("data-strip-query") && script.getAttribute("data-strip-query") !== "false";
+      init({ apiKey, endpoint, projectName, environment, recording, disableRecording, stripQuery });
       page();
     }
   }

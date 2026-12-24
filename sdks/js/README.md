@@ -5,7 +5,7 @@ Browser + Node.js SDK for [FunnelBarn](https://github.com/wiebe-xyz/funnelbarn) 
 ## Installation
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.2.0/funnelbarn-js-1.2.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.3.0/funnelbarn-js-1.3.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -72,6 +72,7 @@ await analytics.flush();
 | `sessionTimeout` | `number` | `1800000` | Session idle timeout in ms |
 | `sessionMaxAge` | `number` | `86400000` | Hard cap on session lifetime in ms, regardless of activity |
 | `disableRecording` | `boolean` | `false` | Rule recording out on this page, whatever the server config says. Script tag: `data-no-recording` |
+| `stripQuery` | `boolean` | `false` | Send addresses without query string and fragment. Script tag: `data-strip-query` |
 | `recordUnmaskInputs` | `string[]` | `[]` | Field names a recording may show readable; every other input is masked |
 | `useSessionStorage` | `boolean` | `false` | Keep the session in `sessionStorage` instead of `localStorage`, so it ends with the tab (see below) |
 
@@ -83,6 +84,14 @@ recording may show with `recordUnmaskInputs: ['coupon']`. Set
 `disableRecording: true`, or add `data-no-recording` to the script tag, to rule
 recording out on a page: it never starts, whatever the server config says.
 Version 1.1.0 and earlier masked only password fields.
+
+#### Addresses without the query string
+
+Set `stripQuery: true`, or add `data-strip-query` to the script tag, to cut every
+address at the first `?` or `#`: the page and referrer on events, the page of a
+recording chunk, the location inside a recording and the URLs of linked
+requests. `utm_*` values are read first, so they keep working. Text the page
+shows itself (a title, a heading) and your own `properties` are not touched.
 
 #### Sessions that end with the tab
 

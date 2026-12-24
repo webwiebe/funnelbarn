@@ -39,6 +39,15 @@ export interface FunnelBarnOptions {
    * localStorage, and one left there by an earlier version is removed.
    */
   useSessionStorage?: boolean;
+  /**
+   * Send page addresses without the query string and fragment (default:
+   * false). It applies to every address the client sends: the page and the
+   * referrer on events, the page of a recording chunk, the location in a
+   * recording, and the URLs of linked requests. utm_* values are read before
+   * the address is cut, so they keep working. On the script tag:
+   * `data-strip-query`.
+   */
+  stripQuery?: boolean;
   /** Enable session recording by default (default: false). Server config can override. */
   recording?: boolean;
   /**
