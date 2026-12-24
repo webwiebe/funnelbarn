@@ -104,6 +104,14 @@ class DeployProductionTest(unittest.TestCase):
         self.assertIn("release-sha", pre)
         self.assertNotIn("sed 's/.*://'", pre)
 
+    def test_restore_time_is_always_recorded_and_the_listing_only_for_migrations(self):
+        # The listing takes about two minutes, so an ordinary release skips it.
+        pre = self.steps[self._index("Record restore point and detect migrations")]["run"]
+        gate = pre.index('if [ "${CARRIES}" = "true" ]; then')
+        self.assertLess(pre.index("RESTORE_AT=$(date -u"), gate)
+        self.assertLess(pre.index("-timestamp ${RESTORE_AT}"), gate)
+        self.assertGreater(pre.index("litestream generations -config"), gate)
+
     def test_release_sha_is_recorded_after_the_smoke_check(self):
         self.assertLess(
             self._index("Smoke check production"), self._index("Record released SHA")

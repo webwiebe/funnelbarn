@@ -63,6 +63,9 @@ export LITESTREAM_SECRET_ACCESS_KEY=$(sops -d deploy/k8s/production/secret.yaml 
 
 ### Restore to latest (or point-in-time)
 
+To go back to the moment before a deploy, use the `-timestamp` value in that
+deploy run's "Pre-deploy state" summary.
+
 Scale down the service pod first to avoid write conflicts:
 
 ```sh

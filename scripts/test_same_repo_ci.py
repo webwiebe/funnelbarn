@@ -18,6 +18,9 @@ import yaml
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SAME_REPO = "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
+# The one other allowed form: the same condition, narrowed so the job is also
+# skipped on main when its tree already passed (ci_tree_proven.py).
+ALLOWED = (SAME_REPO, f"needs.tested.outputs.proven != 'true' && ({SAME_REPO})")
 
 
 def on_pull_requests():
@@ -38,7 +41,7 @@ class SameRepoCi(unittest.TestCase):
     def test_jobs_run_for_this_repository_only(self):
         for name, workflow in on_pull_requests():
             for job_name, job in workflow["jobs"].items():
-                self.assertEqual(job.get("if"), SAME_REPO, f"{name}: {job_name}")
+                self.assertIn(job.get("if"), ALLOWED, f"{name}: {job_name}")
 
 
 if __name__ == "__main__":

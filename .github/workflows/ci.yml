@@ -15,8 +15,44 @@ permissions:
 
 # Every job runs for pull requests from branches in this repository only.
 jobs:
-  go-quality:
+  # On a push to main: did the pull request already pass on this exact tree? If
+  # so the five test and lint jobs are skipped. Any doubt runs them. On a pull
+  # request the steps are skipped and every job runs.
+  tested:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, build]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    env:
+      HOME: /Users/wiebe
+      PATH: /Users/wiebe/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+    outputs:
+      proven: ${{ steps.tree.outputs.proven }}
+    steps:
+      - name: Reclaim workspace (clear read-only Go cache from prior runs)
+        shell: bash
+        # Only this job's own checkout: never another runner's work directory.
+        run: |
+          c="${GITHUB_WORKSPACE:?}/.cache"
+          if [ -d "$c" ]; then
+            chmod -R u+w "$c" 2>/dev/null || true
+            rm -rf "$c" 2>/dev/null || true
+          fi
+      - uses: actions/checkout@v6
+        if: github.event_name == 'push'
+      - name: Check whether this tree already passed
+        id: tree
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "proven=$(python3 scripts/ci_tree_proven.py "$GITHUB_REPOSITORY" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+  go-quality:
+    needs: tested
+    if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, build]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
@@ -115,7 +151,8 @@ jobs:
           (cd sdks/go-bugbarn && golangci-lint run ./...)
 
   go-test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: tested
+    if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, build]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
@@ -185,7 +222,8 @@ jobs:
   # sdks/go is its own module, so the root `go test ./...` never reached it and
   # the SDK shipped untested. Give it its own job.
   go-sdk:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: tested
+    if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, build]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
@@ -238,7 +276,8 @@ jobs:
           go test -race -count=1 ./...
 
   frontend-lint:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: tested
+    if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, build]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)
@@ -292,7 +331,8 @@ jobs:
           pnpm lint:knip
 
   frontend-test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: tested
+    if: needs.tested.outputs.proven != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, build]
     steps:
       - name: Reclaim workspace (clear read-only Go cache from prior runs)

@@ -240,25 +240,36 @@ jobs:
             echo "${w%%:*}_revision=${REV}" >> "$GITHUB_OUTPUT"
           done
 
-          # The restore point is read from the running writer. A writer that is
-          # stopped on purpose (a data move, k3s-infra#213) has no pod to ask, and
-          # that must not fail the deploy: the step runs under bash -e, so an
-          # unguarded failing assignment ended the run before the apply.
-          RESTORE=$(ssh -o StrictHostKeyChecking=no "${K3S_USER}@${K3S_HOST}" \
-            "kubectl -n ${NAMESPACE} exec deploy/funnelbarn -c funnelbarn -- \
-             litestream generations -config /etc/litestream.yml /var/lib/funnelbarn/funnelbarn.db" 2>/dev/null | tail -2) || RESTORE=""
+          # The restore point is the time just before the apply: `litestream
+          # restore -timestamp` takes it. Listing the replica's generations takes
+          # about two minutes, so only a release that carries migrations waits
+          # for it, to show that the replica answers before the schema changes.
+          RESTORE_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           {
             echo "### Pre-deploy state"
             echo ""
             echo "- Deployed image: \`${CURRENT:-unknown}\`"
             echo "- Carries migrations: \`${CARRIES}\`"
-            echo ""
-            echo "Litestream restore point (the replica keeps 6 to 7 days):"
-            echo ""
-            echo '```'
-            echo "${RESTORE:-unavailable}"
-            echo '```'
+            echo "- Restore point (the replica keeps 6 to 7 days): \`-timestamp ${RESTORE_AT}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${CARRIES}" = "true" ]; then
+            # A writer that is stopped on purpose (a data move, k3s-infra#213)
+            # has no pod to ask, and that must not fail the deploy: the step runs
+            # under bash -e, so an unguarded failing assignment ended the run
+            # before the apply.
+            RESTORE=$(ssh -o StrictHostKeyChecking=no "${K3S_USER}@${K3S_HOST}" \
+              "kubectl -n ${NAMESPACE} exec deploy/funnelbarn -c funnelbarn -- \
+               litestream generations -config /etc/litestream.yml /var/lib/funnelbarn/funnelbarn.db" 2>/dev/null | tail -2) || RESTORE=""
+            {
+              echo ""
+              echo "Litestream generations:"
+              echo ""
+              echo '```'
+              echo "${RESTORE:-unavailable}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Register MCP resource and check sign-in scopes with IAMBarn
         env:
