@@ -74,6 +74,21 @@ func TestPersistEvent_PassesSessionSignals(t *testing.T) {
 	}
 }
 
+// An environment without a geo database still keeps the address.
+func TestPersistEvent_KeepsTheAddressWithoutGeo(t *testing.T) {
+	store := &fakeEventStore{}
+	event := domain.Event{
+		ID: "evt-ip", ProjectID: "proj-1", SessionID: "sess-ip", Name: "page_view", IngestID: "ingest-ip",
+		OccurredAt: time.Now().UTC(), ClientIP: "203.0.113.7",
+	}
+	if err := PersistEvent(context.Background(), store, event, nil); err != nil {
+		t.Fatalf("PersistEvent: %v", err)
+	}
+	if got := store.sessions[0].IP; got != "203.0.113.7" {
+		t.Errorf("session address: want 203.0.113.7, got %q", got)
+	}
+}
+
 func TestPersistEvent_InsertsEventAndUpsertSession(t *testing.T) {
 	store := &fakeEventStore{}
 	event := domain.Event{

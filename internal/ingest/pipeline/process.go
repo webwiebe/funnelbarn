@@ -228,10 +228,11 @@ func PersistEvent(ctx context.Context, store EventPersister, event domain.Event,
 		DeviceType:  event.DeviceType,
 		CountryCode: event.CountryCode,
 		Environment: event.Environment,
+		// Kept without a geo database too: repeat visitors are told apart by it.
+		IP: event.ClientIP,
 	}
 	if geo != nil {
 		sess.CountryCode = geo.CountryCode
-		sess.IP = event.ClientIP
 		sess.City = geo.City
 		sess.Region = geo.Region
 		sess.Latitude = geo.Latitude

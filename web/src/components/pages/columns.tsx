@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { C } from '../../lib/theme'
 import type { PageRow } from '../../lib/api.pages'
 import type { Column } from '../ui/DataTable'
@@ -7,12 +8,12 @@ import { percent, splitPage } from './format'
 // A rate is only worth pointing at once enough people are behind it.
 const ENOUGH = 10
 
-function PageName({ page }: { page: string }) {
+function PageName({ page, href }: { page: string; href: string }) {
   const { host, path } = splitPage(page)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 360 }}>
       <div style={{ minWidth: 0 }}>
-        <div title={page} style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{path}</div>
+        <Link to={href} title={page} style={{ display: 'block', color: C.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', minHeight: 'unset' }}>{path}</Link>
         <div style={{ fontSize: 11, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{host}</div>
       </div>
       <a href={`https://${page}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${page}`} style={{ color: C.muted, display: 'inline-flex', minHeight: 'unset' }}>
@@ -41,10 +42,11 @@ function count(key: 'visits' | 'returning_visits' | 'entries', label: string, hi
   return { key, label, hint, numeric: true, render: (r) => r[key].toLocaleString() }
 }
 
-// pageColumns builds the list's columns. maxViews scales the bars.
-export function pageColumns(maxViews: number): Column<PageRow>[] {
+// pageColumns builds the list's columns. maxViews scales the bars and href is
+// the address of a page's own screen.
+export function pageColumns(maxViews: number, href: (page: string) => string): Column<PageRow>[] {
   return [
-    { key: 'page', label: 'Page', render: (r) => <PageName page={r.page} /> },
+    { key: 'page', label: 'Page', render: (r) => <PageName page={r.page} href={href(r.page)} /> },
     { key: 'views', label: 'Views', hint: 'Page views', numeric: true, render: (r) => <Bar value={r.views} max={maxViews} /> },
     count('visits', 'Visits', 'Sessions that saw the page, counted per day'),
     count('returning_visits', 'Returning', 'Visits by someone seen before'),

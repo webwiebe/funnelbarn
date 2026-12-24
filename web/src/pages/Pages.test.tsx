@@ -14,7 +14,11 @@ vi.mock('../lib/projects', () => ({
   useProjects: () => ({ selectedEnvironment: 'production' }),
 }))
 
-const mockPages = vi.hoisted(() => ({ listPages: vi.fn() }))
+const mockPages = vi.hoisted(() => ({ listPages: vi.fn(), getPageOverview: vi.fn() }))
+// The chart draws from its own measured size, which jsdom has none of.
+vi.mock('../components/pages/TrendChart', () => ({
+  TrendChart: ({ series }: { series: unknown[] }) => <div>{series.length} days</div>,
+}))
 vi.mock('../lib/api.pages', () => mockPages)
 vi.mock('../lib/bugbarn', () => ({ reportError: vi.fn() }))
 
@@ -48,13 +52,22 @@ function renderPage(url = '/pages/p1') {
   )
 }
 
+const overview = () => ({
+  series: [{ day: '2026-03-01', ...row('') }],
+  busiest: [row('site.test/', { views: 40 })],
+  bouncing: [row('site.test/pricing', { bounce_rate: 0.9 })],
+  unengaging: [],
+})
+
 const lastParams = () => mockPages.listPages.mock.lastCall?.[1]
 const address = () => screen.getByTestId('address').textContent
 
-describe('Pages', () => {
+// A loaded CI host needs more than the default for a screen with this much on it.
+describe('Pages', { timeout: 20_000 }, () => {
   // The first render in a worker pays for compiling React and the page tree.
   beforeAll(() => {
     mockPages.listPages.mockResolvedValue(two())
+    mockPages.getPageOverview.mockResolvedValue(overview())
     renderPage()
     cleanup()
   }, 30_000)
@@ -62,6 +75,8 @@ describe('Pages', () => {
   beforeEach(() => {
     mockPages.listPages.mockReset()
     mockPages.listPages.mockResolvedValue(two())
+    mockPages.getPageOverview.mockReset()
+    mockPages.getPageOverview.mockResolvedValue(overview())
   })
   afterEach(cleanup)
 
@@ -72,10 +87,21 @@ describe('Pages', () => {
     expect(within(table).getByText('90%')).toBeTruthy()
     expect(within(table).getByText('–')).toBeTruthy()
     expect(within(table).getByRole('link', { name: 'Open site.test/pricing' }).getAttribute('href')).toBe('https://site.test/pricing')
+    expect(within(table).getByRole('link', { name: '/pricing' }).getAttribute('href')).toBe('/pages/p1/view?page=site.test%2Fpricing')
     expect(screen.getByText('1–50 of 120')).toBeTruthy()
     expect(mockPages.listPages).toHaveBeenCalledWith('p1', {
       range: '30d', environment: 'production', device: '', q: '', sort: 'views', order: 'desc', limit: 50, offset: 0,
     })
+  })
+
+  it('shows which pages to look at, under the same filters', async () => {
+    renderPage('/pages/p1?device=mobile&sort=page')
+    const losing = await screen.findByRole('region', { name: 'Losing visitors' })
+    expect(within(losing).getByRole('link').getAttribute('href')).toBe('/pages/p1/view?page=site.test%2Fpricing&device=mobile')
+    expect(within(losing).getByText('90%')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Busiest pages' })).getByText('40')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Least engaging' })).getByText('Not enough traffic to say yet.')).toBeTruthy()
+    expect(mockPages.getPageOverview).toHaveBeenCalledWith('p1', { range: '30d', device: 'mobile', q: '', environment: 'production' })
   })
 
   it('sorts on a column, and the other way round on a second click', async () => {

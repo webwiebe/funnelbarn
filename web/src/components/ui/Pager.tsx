@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { C } from '../../lib/theme'
 
-const PAGE_SIZES = [25, 50, 100, 250] as const
+const PAGE_SIZES: readonly number[] = [25, 50, 100, 250]
 
 interface PagerProps {
   total: number
@@ -10,6 +10,7 @@ interface PagerProps {
   offset: number
   onOffset: (offset: number) => void
   onLimit: (limit: number) => void
+  sizes?: readonly number[]
 }
 
 const button: CSSProperties = {
@@ -33,7 +34,7 @@ function Step({ label, disabled, onClick, before }: { label: string; disabled: b
 }
 
 /** Says which rows are shown, moves between screens and sets their size. */
-export function Pager({ total, limit, offset, onOffset, onLimit }: PagerProps) {
+export function Pager({ total, limit, offset, onOffset, onLimit, sizes = PAGE_SIZES }: PagerProps) {
   const first = total === 0 ? 0 : Math.min(offset + 1, total)
   const last = Math.min(offset + limit, total)
   return (
@@ -47,7 +48,7 @@ export function Pager({ total, limit, offset, onOffset, onLimit }: PagerProps) {
             onChange={(e) => onLimit(Number(e.target.value))}
             style={{ background: C.bg, color: C.text, border: `1px solid ${C.border}`, borderRadius: 6, padding: '3px 6px', fontSize: 12 }}
           >
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+            {sizes.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <Step before label="Prev" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - limit))} />

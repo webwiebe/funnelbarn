@@ -2,7 +2,7 @@ import { C } from '../../lib/theme'
 import type { PageCounts } from '../../lib/api.pages'
 import { percent } from './format'
 
-function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
+export function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div title={hint} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '0.9rem 1rem' }}>
       <div style={{ fontSize: 12, color: C.muted }}>{label}</div>
