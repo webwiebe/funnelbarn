@@ -21,7 +21,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ### Data (slice 1)
 
-- **FR-001**: The writer MUST derive one row per page view from stored events, in the background, in bounded batches, including events stored before the feature existed. Ingest requests and the ingest worker do not change. Bot traffic is not a view.
+- **FR-001**: The writer MUST derive one row per page view from stored events, in the background, in bounded batches, including events stored before the feature existed. A batch is at most 500 events and gives the write connection back after one second (`budget_test.go`). Ingest requests and the ingest worker do not change. Bot traffic is not a view.
 - **FR-005**: Entry, exit, previous and next page MUST follow the time the events happened, also when they are stored in another order.
 - **FR-002**: The writer MUST keep totals per project, environment, day and page, and the page list MUST read only those totals.
 - **FR-003**: Derived rows MUST expire with the event retention and MUST be deleted with their project.

@@ -12,6 +12,7 @@ import (
 	"github.com/wiebe-xyz/funnelbarn/internal/repository"
 	"github.com/wiebe-xyz/funnelbarn/internal/service"
 	"github.com/wiebe-xyz/funnelbarn/internal/spool"
+	"github.com/wiebe-xyz/funnelbarn/internal/writewatch"
 )
 
 // startWorker starts the background worker for the process mode and returns
@@ -26,6 +27,7 @@ func startWorker(ctx context.Context, cfg config.Config, store *repository.Store
 		})
 		indexer := pages.NewIndexer(store.DB(), cfg.EventRetentionDays)
 		bblog.Go("page-indexer", func() { indexer.Run(ctx) })
+		bblog.Go("write-watch", func() { writewatch.Watch(ctx, store.DB()) })
 		return nil, nil
 	}
 
