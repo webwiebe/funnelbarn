@@ -67,11 +67,35 @@ type Timing struct {
 	Samples int64  `json:"samples"`
 }
 
+// Activity is what visitors did on the views that reported it. A nil field was
+// never reported.
+type Activity struct {
+	Samples       int64    `json:"samples"`
+	VisibleMS     *int64   `json:"visible_ms"` // median
+	ClicksPerView *float64 `json:"clicks_per_view"`
+	ScrollSamples int64    `json:"scroll_samples"`
+	// ScrollReach counts the views that saw at least 25, 50, 75 and 100
+	// percent of the page.
+	ScrollReach [4]int64 `json:"scroll_reach"`
+}
+
+// ActionCount is how often one thing was done, and on how many views.
+type ActionCount struct {
+	Value string `json:"value"`
+	Count int64  `json:"count"`
+	Views int64  `json:"views"`
+}
+
+// actionKinds are the things done on a page that are listed.
+var actionKinds = []string{"click_out", "form_start", "form_submit"}
+
 // Detail is one page under the chosen filters.
 type Detail struct {
 	Page       string                   `json:"page"`
 	Totals     Counts                   `json:"totals"`
 	Timing     Timing                   `json:"timing"`
+	Activity   Activity                 `json:"activity"`
+	Actions    map[string][]ActionCount `json:"actions"`
 	Series     []DayCounts              `json:"series"`
 	Breakdowns map[string][]ValueCounts `json:"breakdowns"`
 }
@@ -103,7 +127,11 @@ func (q DetailQuery) matching() (string, []any) {
 
 // Detail reads one page. A page without views in the range has zero totals.
 func (s *ReadStore) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
-	out := Detail{Page: q.Page, Series: []DayCounts{}, Breakdowns: map[string][]ValueCounts{}}
+	out := Detail{Page: q.Page, Series: []DayCounts{}, Breakdowns: map[string][]ValueCounts{},
+		Actions: map[string][]ActionCount{}}
+	for _, kind := range actionKinds {
+		out.Actions[kind] = []ActionCount{}
+	}
 	for _, d := range dimensions {
 		out.Breakdowns[d.name] = []ValueCounts{}
 	}
@@ -115,6 +143,12 @@ func (s *ReadStore) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
 	out.Series = series(q.From, q.To, days)
 	if out.Timing, err = s.timing(ctx, with, args); err != nil {
 		return Detail{}, fmt.Errorf("page detail: timing: %w", err)
+	}
+	if out.Activity, err = s.activity(ctx, with, args); err != nil {
+		return Detail{}, fmt.Errorf("page detail: activity: %w", err)
+	}
+	if err := s.actions(ctx, with, args, out.Actions); err != nil {
+		return Detail{}, fmt.Errorf("page detail: actions: %w", err)
 	}
 	return out, nil
 }
@@ -174,6 +208,44 @@ func (s *ReadStore) timing(ctx context.Context, with string, args []any) (Timing
 	var t Timing
 	err := s.rdb.QueryRowContext(ctx, query, args...).Scan(&t.TTFB, &t.FCP, &t.LCP, &t.Samples)
 	return t, err
+}
+
+func (s *ReadStore) activity(ctx context.Context, with string, args []any) (Activity, error) {
+	query := with + `SELECT COUNT(visible_ms),
+		(SELECT visible_ms FROM v WHERE visible_ms IS NOT NULL ORDER BY visible_ms
+			LIMIT 1 OFFSET (SELECT MAX(COUNT(visible_ms) - 1, 0) / 2 FROM v)),
+		AVG(clicks), COUNT(scroll_depth),
+		COALESCE(SUM(scroll_depth >= 25), 0), COALESCE(SUM(scroll_depth >= 50), 0),
+		COALESCE(SUM(scroll_depth >= 75), 0), COALESCE(SUM(scroll_depth >= 100), 0)
+		FROM v`
+	var a Activity
+	r := &a.ScrollReach
+	err := s.rdb.QueryRowContext(ctx, query, args...).Scan(&a.Samples, &a.VisibleMS, &a.ClicksPerView,
+		&a.ScrollSamples, &r[0], &r[1], &r[2], &r[3])
+	return a, err
+}
+
+// actions lists what was done on the matching views, the most frequent first.
+func (s *ReadStore) actions(ctx context.Context, with string, args []any, out map[string][]ActionCount) error {
+	query := with + `SELECT a.kind, a.value, COUNT(*), COUNT(DISTINCT a.visit_id)
+		FROM v JOIN page_actions a ON a.visit_id = v.id
+		GROUP BY a.kind, a.value ORDER BY a.kind, COUNT(*) DESC, a.value`
+	rows, err := s.rdb.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var kind string
+		var c ActionCount
+		if err := rows.Scan(&kind, &c.Value, &c.Count, &c.Views); err != nil {
+			return err
+		}
+		if list, ok := out[kind]; ok && len(list) < maxValues {
+			out[kind] = append(list, c)
+		}
+	}
+	return rows.Err()
 }
 
 // series lists every day of the range, so a quiet day shows as zero.

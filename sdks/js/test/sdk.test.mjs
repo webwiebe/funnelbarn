@@ -957,10 +957,7 @@ describe('disableSessionSignals', () => {
 
   it('sends no signals on any page view when disabled', async () => {
     const bodies = await pageViews({ disableSessionSignals: true });
-    assert.equal(bodies.length, 2);
-    for (const body of bodies) {
-      assert.equal(body.name, 'page_view');
-      assert.equal(body.session_signals, undefined);
-    }
+    assert.equal(bodies.filter((b) => b.name === 'page_view').length, 2);
+    for (const body of bodies) assert.equal(body.session_signals, undefined);
   });
 });

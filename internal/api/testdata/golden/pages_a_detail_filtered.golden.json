@@ -1,5 +1,22 @@
 {
   "body": {
+    "actions": {
+      "click_out": [],
+      "form_start": [],
+      "form_submit": []
+    },
+    "activity": {
+      "clicks_per_view": null,
+      "samples": 0,
+      "scroll_reach": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "scroll_samples": 0,
+      "visible_ms": null
+    },
     "breakdowns": {
       "browser": [
         {

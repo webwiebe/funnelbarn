@@ -109,3 +109,51 @@ func TestDetailRejectsBadRequests(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, code, query[:min(len(query), 40)])
 	}
 }
+
+func TestDetailReportsWhatVisitorsDid(t *testing.T) {
+	f := newFixture(t)
+	for _, v := range []struct{ id, props string }{
+		{"a", `{"scroll_depth":100,"visible_ms":9000,"clicks":3}`},
+		{"b", `{"scroll_depth":40,"visible_ms":2000,"clicks":0}`},
+		{"c", `{"visible_ms":4000,"clicks":-1}`},
+		{"d", `{"lcp":100}`},
+	} {
+		f.send(hit{session: v.id, url: "https://site.test/", view: v.id})
+		f.send(hit{session: v.id, name: "web_vitals", view: v.id, props: v.props})
+	}
+	// A later report of the same view adds to it and never takes away.
+	f.send(hit{session: "b", name: "web_vitals", view: "b", props: `{"scroll_depth":60,"visible_ms":1000}`})
+	f.send(hit{session: "a", name: "click_out", view: "a", props: `{"destination":"jobs.test/apply"}`})
+	f.send(hit{session: "a", name: "click_out", view: "a", props: `{"destination":"jobs.test/apply"}`})
+	f.send(hit{session: "b", name: "click_out", view: "b", props: `{"destination":"jobs.test/apply"}`})
+	f.send(hit{session: "b", name: "click_out", view: "b", props: `{"destination":""}`})
+	f.send(hit{session: "b", name: "click_out", view: "b", props: `not json`})
+	f.send(hit{session: "c", name: "form_start", view: "c", props: `{"form":"signup"}`})
+	f.send(hit{session: "c", name: "form_submit", view: "gone", url: "https://other.test/", props: `{"form":"signup"}`})
+	f.index()
+
+	_, out := f.detail("", home)
+	a := out.Activity
+	assert.Equal(t, int64(3), a.Samples)
+	require.NotNil(t, a.VisibleMS)
+	assert.Equal(t, int64(4000), *a.VisibleMS, "the middle one")
+	require.NotNil(t, a.ClicksPerView)
+	assert.InDelta(t, 1.5, *a.ClicksPerView, 1e-9, "a negative count is not a count")
+	assert.Equal(t, int64(2), a.ScrollSamples)
+	assert.Equal(t, [4]int64{2, 2, 1, 1}, a.ScrollReach)
+	assert.Equal(t, []pages.ActionCount{{Value: "jobs.test/apply", Count: 3, Views: 2}}, out.Actions["click_out"])
+	assert.Equal(t, []pages.ActionCount{{Value: "signup", Count: 1, Views: 1}}, out.Actions["form_start"])
+	assert.Empty(t, out.Actions["form_submit"])
+
+	// Reading the events again counts nothing twice.
+	_, err := f.store.DB().Exec(`DELETE FROM page_cursor`)
+	require.NoError(t, err)
+	f.index()
+	_, again := f.detail("", home)
+	assert.Equal(t, out, again)
+
+	_, filtered := f.detail("", home+"&device=mobile")
+	assert.Zero(t, filtered.Activity.Samples)
+	assert.Nil(t, filtered.Activity.VisibleMS)
+	assert.Empty(t, filtered.Actions["click_out"])
+}

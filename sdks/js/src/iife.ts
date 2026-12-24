@@ -41,10 +41,17 @@ if (typeof document !== "undefined") {
       const projectName = script.getAttribute("data-project-name") ?? undefined;
       const environment = script.getAttribute("data-environment") ?? undefined;
       const recording = script.getAttribute("data-recording") === "true";
-      const disableRecording = script.hasAttribute("data-no-recording") && script.getAttribute("data-no-recording") !== "false";
-      const stripQuery = script.hasAttribute("data-strip-query") && script.getAttribute("data-strip-query") !== "false";
-      const disableSessionSignals = script.hasAttribute("data-no-session-signals") && script.getAttribute("data-no-session-signals") !== "false";
-      init({ apiKey, endpoint, projectName, environment, recording, disableRecording, stripQuery, disableSessionSignals });
+      // A bare attribute or any value but "false" switches a flag on.
+      const flag = (name: string) => script.hasAttribute(name) && script.getAttribute(name) !== "false";
+      init({
+        apiKey, endpoint, projectName, environment, recording,
+        disableRecording: flag("data-no-recording"),
+        stripQuery: flag("data-strip-query"),
+        disableSessionSignals: flag("data-no-session-signals"),
+        disableActivity: flag("data-no-activity"),
+        disableClickOuts: flag("data-no-click-outs"),
+        disableFormTracking: flag("data-no-form-tracking"),
+      });
       page();
     }
   }
