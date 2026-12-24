@@ -197,7 +197,7 @@ func newGoldenEnv(t *testing.T, ctor goldenConstructor) (goldenTarget, *goldenSe
 	if err != nil {
 		t.Fatalf("repository.Open(%s): %v", path, err)
 	}
-	t.Cleanup(func() { store.Close() })
+	t.Cleanup(func() { repotest.Close(t, store) })
 	storage := newMemStorage()
 	seed := seedGolden(t, store, storage)
 	deps := goldenDeps{Store: store, Path: path, Recordings: storage, Seed: seed}
