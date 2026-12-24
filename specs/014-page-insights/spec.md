@@ -51,6 +51,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 - **FR-040**: The page screen MUST list the recordings of sessions that saw the page, newest first, under the same filters.
 - **FR-041**: A filter that matches no sessions MUST show no recordings.
+- **FR-042**: `GET /api/v1/projects/{id}/pages/recordings?page=` lists playable recordings of people, under the parameters of FR-024, 10 per screen with 10, 25, 50 and 100 to choose from. It takes a session and no token, like the recording list. A recording covers a whole session and starts where the session started.
 
 ### Visitors (slice 5)
 
@@ -73,12 +74,13 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
+- FR-040 to FR-042: `internal/features/pages/recordings_test.go`, the `pages_a_recordings` golden case, `web/src/pages/PageDetail.test.tsx`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| Only the data, the page list, the page screen and the overview (FR-001 to FR-031) exist. | The recordings, visitors and new signals of FR-040 onwards are not built yet (#689). |
+| Only the data, the page list, the page screen, the overview and the recordings (FR-001 to FR-042) exist. | The visitors and new signals of FR-045 onwards are not built yet (#689). |
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
 | The list shows returning visits and no visitor count. | FR-045 is not met. |
 | The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
 import { BreakdownCard } from '../components/pages/BreakdownCard'
 import { DetailStats } from '../components/pages/DetailStats'
+import { PageRecordings } from '../components/pages/PageRecordings'
 import { Choices, RANGES } from '../components/pages/PageFilterBar'
 import { TrendChart } from '../components/pages/TrendChart'
 import { DIMENSIONS, valueLabel } from '../components/pages/dimensions'
@@ -123,6 +124,9 @@ export default function PageDetail() {
         {current && (
           <div aria-busy={loading} style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
             <Body data={current} onFilter={setFilter} pageHref={pageHref} />
+            {current.totals.views > 0 && (
+              <PageRecordings key={JSON.stringify(params)} projectId={projectId ?? ''} params={params} />
+            )}
           </div>
         )}
       </div>

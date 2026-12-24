@@ -25,6 +25,10 @@ func (s *Server) registerPageRoutes() {
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handleListPages", s.pages.List)))
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/overview",
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handlePagesOverview", s.pages.Overview)))
+	// Recordings show what a visitor did, so like the recording list this takes
+	// a session and no token.
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/recordings",
+		s.requireSession(s.withEnvironment("handlePageRecordings", s.pages.Recordings)))
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/detail",
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handlePageDetail", s.pages.Detail)))
 }

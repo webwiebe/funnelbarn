@@ -21,8 +21,10 @@ const (
 	defaultLimit = 50
 	maxLimit     = 250
 	maxSearchLen = 200
-	maxPageLen   = 2000
-	maxValueLen  = 2000
+	// recordingsLimit is how many recordings a screen shows unless asked.
+	recordingsLimit = 10
+	maxPageLen      = 2000
+	maxValueLen     = 2000
 
 	// noValue is how a filter asks for the views nothing was recorded for.
 	noValue = "(none)"
@@ -33,6 +35,7 @@ type API interface {
 	List(ctx context.Context, q ListQuery) (Listing, error)
 	Detail(ctx context.Context, q DetailQuery) (Detail, error)
 	Overview(ctx context.Context, q ListQuery) (Overview, error)
+	Recordings(ctx context.Context, q DetailQuery, limit, offset int) (Recordings, error)
 }
 
 var _ API = (*ReadStore)(nil)
@@ -117,6 +120,41 @@ func (h *Handler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	span.SetAttributes(attribute.Int64("pages.views", out.Totals.Views))
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// Recordings lists the recordings of sessions that saw ?page, under the same
+// filters as Detail, newest first, ?limit rows from ?offset.
+func (h *Handler) Recordings(w http.ResponseWriter, r *http.Request) {
+	v := r.URL.Query()
+	q, err := detailQuery(v)
+	if err != nil {
+		httpx.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	limit, err := intParam(v, "limit", recordingsLimit, 1, maxLimit)
+	if err != nil {
+		httpx.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	offset, err := intParam(v, "offset", 0, 0, 1<<31)
+	if err != nil {
+		httpx.JSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	q.ProjectID = r.PathValue("id")
+	q.Environment = environment.FromContext(r.Context())
+
+	ctx, span := tracing.StartSpan(r.Context(), "pages.recordings", attribute.String("project.id", q.ProjectID))
+	defer span.End()
+
+	out, err := h.api.Recordings(ctx, q, limit, offset)
+	if err != nil {
+		tracing.RecordError(span, err)
+		httpx.MapServiceError(w, err, "handlePageRecordings")
+		return
+	}
+	span.SetAttributes(attribute.Int("pages.recordings", len(out.Recordings)))
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 

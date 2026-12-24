@@ -23,7 +23,7 @@ All specs were last verified against the tree on 2026-10-17 at `ea1b0e6`.
 | [011 Session recording](./011-session-recording/spec.md) | Partial | rrweb capture, chunk ingest, storage, replay in the dashboard, retention, project settings. |
 | [012 CQRS read and write split](./012-cqrs-read-write-split/spec.md) | Shipped | Writer, readers and the Valkey queues; command bus, forwarder, readiness gate, modes. |
 | [013 Security middleware](./013-security-middleware/spec.md) | Shipped | Security headers, CORS, rate limiting, request logging. Renumbered from a second 003 on 2026-10-17. |
-| [014 Page insights](./014-page-insights/spec.md) | Partial | A row per page view, daily totals per page, the page list and a screen per page; overview graphs and recordings are being built. |
+| [014 Page insights](./014-page-insights/spec.md) | Partial | A row per page view, daily totals per page, the page list with its overview, and a screen per page with its recordings; visitors and new browser signals are being built. |
 
 Areas with code and no spec yet: feature flags, A/B tests (API only), the MCP server, agents, canonical overview funnels, branded ingest hosts.
 

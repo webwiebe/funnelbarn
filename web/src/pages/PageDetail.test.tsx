@@ -16,7 +16,15 @@ vi.mock('../components/pages/TrendChart', () => ({
   TrendChart: ({ series }: { series: unknown[] }) => <div>{series.length} days</div>,
 }))
 const mockGet = vi.hoisted(() => vi.fn())
-vi.mock('../lib/api.pages', () => ({ getPageDetail: mockGet, NO_VALUE: '(none)' }))
+const mockRecordings = vi.hoisted(() => vi.fn())
+vi.mock('../lib/api.pages', () => ({ getPageDetail: mockGet, getPageRecordings: mockRecordings, NO_VALUE: '(none)' }))
+vi.mock('../lib/analytics', () => ({ trackEvent: vi.fn() }))
+// The player has its own tests.
+vi.mock('../components/sessions/SessionReplay', () => ({
+  SessionReplay: ({ recording, onClose }: { recording: { id: string }; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>playing {recording.id}</button>
+  ),
+}))
 vi.mock('../lib/bugbarn', () => ({ reportError: vi.fn() }))
 
 function counts(views: number, over: Partial<PageCounts> = {}): PageCounts {
@@ -44,6 +52,14 @@ function detail(over: Partial<PageDetailData> = {}): PageDetailData {
   }
 }
 
+function recorded(total: number) {
+  const recordings = Array.from({ length: Math.min(total, 10) }, (_, i) => ({
+    id: `rec${i}`, session_id: `s${i}`, device_type: i ? 'mobile' : 'desktop', duration_ms: 65_000,
+    started_at: '2026-03-01T10:00:00Z',
+  }))
+  return { recordings, total, limit: 10, offset: 0 }
+}
+
 function Address() {
   return <output data-testid="address">{useLocation().search}</output>
 }
@@ -68,6 +84,7 @@ const names = (region: HTMLElement) => Array.from(region.querySelectorAll('tbody
 describe('PageDetail', { timeout: 20_000 }, () => {
   beforeAll(() => {
     mockGet.mockResolvedValue(detail())
+    mockRecordings.mockResolvedValue(recorded(0))
     renderDetail()
     cleanup()
   }, 30_000)
@@ -75,6 +92,8 @@ describe('PageDetail', { timeout: 20_000 }, () => {
   beforeEach(() => {
     mockGet.mockReset()
     mockGet.mockResolvedValue(detail())
+    mockRecordings.mockReset()
+    mockRecordings.mockResolvedValue(recorded(0))
   })
   afterEach(cleanup)
 
@@ -133,6 +152,35 @@ describe('PageDetail', { timeout: 20_000 }, () => {
     fireEvent.click(within(sources).getByRole('button', { name: 'Views' }))
     fireEvent.click(within(sources).getByRole('button', { name: 'Views' }))
     expect(names(sources)).toEqual(['google.com', 'Direct or unknown'])
+  })
+
+  it('plays the recordings that match the filters', async () => {
+    mockRecordings.mockResolvedValue(recorded(12))
+    renderDetail('?page=site.test%2Fpricing&device=mobile')
+    const list = await screen.findByLabelText('Recordings', { selector: 'section' })
+    await waitFor(() => expect(list.querySelectorAll('li')).toHaveLength(10))
+    expect(mockRecordings).toHaveBeenLastCalledWith('p1', {
+      page: 'site.test/pricing', range: '30d', environment: 'production', filters: { device: 'mobile' }, limit: 10, offset: 0,
+    })
+    fireEvent.click(within(list).getByText('Next'))
+    await waitFor(() => expect(mockRecordings.mock.lastCall?.[1]).toMatchObject({ offset: 10 }))
+
+    await waitFor(() => expect(list.querySelectorAll('li')).toHaveLength(10))
+    fireEvent.click(list.querySelector('li button')!)
+    fireEvent.click(screen.getByText('playing rec0'))
+    expect(screen.queryByText('playing rec0')).toBeNull()
+  })
+
+  it('says when nothing was recorded, and when the list failed', async () => {
+    renderDetail()
+    expect(await screen.findByText('No recordings match.')).toBeTruthy()
+    cleanup()
+
+    mockRecordings.mockRejectedValueOnce(new Error('HTTP 503'))
+    renderDetail()
+    expect(await screen.findByText(/Could not load the recordings: HTTP 503/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Retry'))
+    expect(await screen.findByText('No recordings match.')).toBeTruthy()
   })
 
   it('links to the pages visitors went on to', async () => {

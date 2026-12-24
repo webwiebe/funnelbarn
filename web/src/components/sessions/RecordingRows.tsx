@@ -3,19 +3,19 @@ import type { Recording } from '../../lib/api'
 import { C } from '../../lib/theme'
 import { recordingPath } from './loadRecordings'
 
-function formatDuration(ms: number): string {
+export function formatDuration(ms: number): string {
   const s = Math.floor(ms / 1000)
   const m = Math.floor(s / 60)
   return m > 0 ? `${m}m ${s % 60}s` : `${s}s`
 }
 
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
   })
 }
 
-function DeviceIcon({ type }: { type: string }) {
+export function DeviceIcon({ type }: { type: string }) {
   if (type === 'mobile') return <Smartphone size={12} />
   if (type === 'tablet') return <Tablet size={12} />
   return <Monitor size={12} />

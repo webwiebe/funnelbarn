@@ -1,5 +1,6 @@
 // Page insights (specs/014). Mirrors internal/features/pages.
 import { request } from './api'
+import type { Recording } from './api-types'
 import { withQuery } from './query'
 
 export interface PageCounts {
@@ -96,3 +97,18 @@ export interface PageOverviewParams {
 
 export const getPageOverview = (projectId: string, params: PageOverviewParams) =>
   request<PageOverviewData>(withQuery(`/api/v1/projects/${projectId}/pages/overview`, { ...params }))
+
+export interface PageRecordingsData {
+  recordings: Recording[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface PageRecordingsParams extends PageDetailParams {
+  limit: number
+  offset: number
+}
+
+export const getPageRecordings = (projectId: string, { filters, ...params }: PageRecordingsParams) =>
+  request<PageRecordingsData>(withQuery(`/api/v1/projects/${projectId}/pages/recordings`, { ...params, ...filters }))
