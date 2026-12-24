@@ -537,6 +537,29 @@ func TestProcessRecord_RedactsSensitiveURLParams(t *testing.T) {
 	}
 }
 
+// A mail link token in "t" is stored neither in the page address nor in the
+// referrer, whatever the embed sends (#676). utm values stay.
+func TestProcessRecord_RedactsMailLinkToken(t *testing.T) {
+	payload := EventPayload{
+		Name:     "page_view",
+		URL:      "https://site.example.com/unsubscribe?t=mail-secret&utm_source=newsletter&tab=2",
+		Referrer: "https://site.example.com/confirm?lang=nl&T=other-secret",
+	}
+	event, err := ProcessRecord(makeRecord(payload))
+	if err != nil {
+		t.Fatalf("ProcessRecord: %v", err)
+	}
+	if want := "https://site.example.com/unsubscribe?t=redacted&utm_source=newsletter&tab=2"; event.URL != want {
+		t.Errorf("URL: want %q, got %q", want, event.URL)
+	}
+	if want := "https://site.example.com/confirm?lang=nl&T=redacted"; event.Referrer != want {
+		t.Errorf("Referrer: want %q, got %q", want, event.Referrer)
+	}
+	if event.UTMSource != "newsletter" {
+		t.Errorf("UTMSource: want newsletter, got %q", event.UTMSource)
+	}
+}
+
 // A key mapped to an environment (#545) files the event there whatever the
 // payload says, and a key that chooses none leaves the payload's value alone.
 func TestProcessRecord_KeyEnvironmentOverridesPayload(t *testing.T) {
