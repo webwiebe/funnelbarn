@@ -198,6 +198,9 @@ func (l *RedisList) PublishBatch(ctx context.Context, payloads [][]byte) error {
 	return nil
 }
 
+// Name returns the name NewRedisList got.
+func (l *RedisList) Name() string { return l.name }
+
 // QueuedLen returns the number of payloads waiting to be received, processing
 // list excluded. Producers compare it with their length cap.
 func (l *RedisList) QueuedLen(ctx context.Context) (int64, error) {

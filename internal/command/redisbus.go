@@ -224,7 +224,7 @@ func (b *RedisBus) publish(ctx context.Context, c Command) {
 		b.lastFailure.Store(time.Now().UnixNano())
 		b.publishFailing.Store(true)
 		level, outage := b.publishOutage.Fail()
-		b.logger.Log(ctx, level, "command publish failed, using fallback", outage, "kind", c.Kind(), "error", err, "handled", true)
+		b.logger.Log(ctx, level, "command publish failed, using fallback", outage, b.stall("publish"), "kind", c.Kind(), "error", err, "handled", true)
 		b.toFallback(ctx, c)
 		return
 	}
@@ -240,6 +240,15 @@ func (b *RedisBus) toFallback(ctx context.Context, c Command) {
 		return
 	}
 	b.fallback.Submit(ctx, c)
+}
+
+// stall marks a failed call on this bus's queue; see ValkeyStall.
+func (b *RedisBus) stall(call string) slog.Attr {
+	name := "command"
+	if q, ok := b.queue.(interface{ Name() string }); ok {
+		name = q.Name()
+	}
+	return ValkeyStall(name + " " + call)
 }
 
 // run is the consumer loop.
@@ -258,7 +267,7 @@ func (b *RedisBus) run(ctx context.Context) {
 				backoff = receiveBackoffMax
 			}
 			level, outage := b.receiveOutage.Fail()
-			b.logger.Log(ctx, level, "command queue receive failed", outage, "error", err, "backoff", backoff, "handled", true)
+			b.logger.Log(ctx, level, "command queue receive failed", outage, b.stall("receive"), "error", err, "backoff", backoff, "handled", true)
 			timer := time.NewTimer(backoff)
 			select {
 			case <-ctx.Done():

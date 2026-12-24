@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
 )
 
 const (
@@ -23,6 +25,16 @@ const (
 	// how often that count logs at Error at most.
 	OutageRunsWindow = time.Hour
 )
+
+// valkeyStallIssue names the BugBarn issue every failed Valkey call lands in.
+const valkeyStallIssue = "shared Valkey stall"
+
+// ValkeyStall marks the log record of a failed Valkey call. One stall fails
+// several calls at once, and they all belong to one BugBarn issue; part says
+// which call failed.
+func ValkeyStall(part string) slog.Attr {
+	return slog.Group("", bblog.Fingerprint(valkeyStallIssue), slog.String("part", part))
+}
 
 // Outage tracks runs of failed Valkey calls and picks the level to log each
 // failure at: Error once per OutageWindow when the stall time in that window

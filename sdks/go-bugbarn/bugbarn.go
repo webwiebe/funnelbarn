@@ -23,11 +23,18 @@ type captureOpts struct {
 	user        *userContext
 	release     string
 	environment string
+	fingerprint string
 }
 
 // WithAttributes attaches key-value metadata to a captured event.
 func WithAttributes(attrs map[string]any) CaptureOption {
 	return func(o *captureOpts) { o.attributes = attrs }
+}
+
+// WithFingerprint sets the grouping key of a captured event: BugBarn puts every
+// event of a project with the same fingerprint in one issue.
+func WithFingerprint(fingerprint string) CaptureOption {
+	return func(o *captureOpts) { o.fingerprint = fingerprint }
 }
 
 // WithUser attaches user context to a captured event.

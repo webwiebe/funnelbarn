@@ -1,7 +1,9 @@
 package bugbarn
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,5 +78,16 @@ func TestCaptureStacktrace(t *testing.T) {
 	}
 	if len(frames) == 0 {
 		t.Fatal("expected at least one frame")
+	}
+}
+
+func TestWithFingerprintReachesEnvelope(t *testing.T) {
+	env := buildMessageEnvelope("stall", applyOpts([]CaptureOption{WithFingerprint("one-issue")}))
+	raw, err := json.Marshal(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"fingerprint":"one-issue"`) {
+		t.Errorf("fingerprint missing: %s", raw)
 	}
 }

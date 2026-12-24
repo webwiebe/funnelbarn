@@ -13,6 +13,7 @@ import (
 	bb "github.com/wiebe-xyz/bugbarn-go"
 
 	"github.com/wiebe-xyz/funnelbarn/internal/bblog"
+	"github.com/wiebe-xyz/funnelbarn/internal/command"
 )
 
 // selfTestBody is the one envelope bb.Init posts on its own, to prove the
@@ -142,6 +143,42 @@ func TestHandler_ForwardsErrorWithMessageAndAttributes(t *testing.T) {
 	}
 	if attrs["handled"] != false {
 		t.Errorf("handled attribute = %v, want false", attrs["handled"])
+	}
+}
+
+// One Valkey stall fails several calls at once, with different messages and
+// errors. They must arrive with one fingerprint and title, or BugBarn opens an
+// issue for each (#641).
+func TestHandler_ValkeyStallCallsShareOneIssue(t *testing.T) {
+	f := newFakeBugBarn(t)
+	logger := initSDK(t, f)
+
+	logger.Error("command queue receive failed", command.ValkeyStall("ingest receive"), "error", errors.New("i/o timeout"))
+	logger.Error("recordings queue publish failed", command.ValkeyStall("recordings publish"), "err", errors.New("queue: llen: i/o timeout"))
+
+	if !bb.Shutdown(5 * time.Second) {
+		t.Fatal("SDK did not drain within 5s")
+	}
+	got := f.captured()
+	if len(got) != 2 {
+		t.Fatalf("want 2 envelopes, got %d: %v", len(got), got)
+	}
+	parts := map[any]any{}
+	for _, env := range got {
+		if env["fingerprint"] != "shared Valkey stall" {
+			t.Errorf("fingerprint = %v", env["fingerprint"])
+		}
+		if env["body"] != "[ERROR] shared Valkey stall" {
+			t.Errorf("body = %v", env["body"])
+		}
+		attrs, _ := env["attributes"].(map[string]any)
+		parts[attrs["part"]] = attrs["log_message"]
+		if _, ok := attrs["bugbarn_fingerprint"]; ok {
+			t.Errorf("the marker attribute must not be sent: %v", attrs)
+		}
+	}
+	if parts["ingest receive"] != "command queue receive failed" || parts["recordings publish"] != "recordings queue publish failed" {
+		t.Errorf("parts = %v", parts)
 	}
 }
 
