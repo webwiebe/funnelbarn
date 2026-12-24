@@ -87,6 +87,8 @@ func isIngestPassthroughPath(path string) bool {
 	return strings.HasPrefix(path, "/api") ||
 		path == "/sdk.js" ||
 		path == "/sdk/funnelbarn.js" ||
+		path == "/sdk-recorder.js" ||
+		path == "/sdk/sdk-recorder.js" ||
 		path == themeManifestPath
 }
 

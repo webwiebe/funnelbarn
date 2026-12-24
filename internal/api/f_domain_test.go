@@ -73,6 +73,18 @@ func TestFDomainRedirect(t *testing.T) {
 			wantCode: http.StatusNotFound, // Go service has no /sdk.js route; edge routes it to nginx
 		},
 		{
+			name:     "session recorder path is not redirected",
+			host:     "f.pensioenfeest.nl",
+			path:     "/sdk-recorder.js",
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "session recorder next to the legacy sdk path is not redirected",
+			host:     "f.pensioenfeest.nl",
+			path:     "/sdk/sdk-recorder.js",
+			wantCode: http.StatusNotFound,
+		},
+		{
 			name:     "non-f host root is not redirected",
 			host:     "funnelbarn.wiebe.xyz",
 			path:     "/",

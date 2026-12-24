@@ -5,7 +5,7 @@ Browser + Node.js SDK for [FunnelBarn](https://github.com/wiebe-xyz/funnelbarn) 
 ## Installation
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.4.0/funnelbarn-js-1.4.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.5.0/funnelbarn-js-1.5.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a
@@ -21,6 +21,10 @@ Or load the CDN script tag — auto-tracks page views on init, no install step:
   data-project-name="<your-slug>"
   defer></script>
 ```
+
+`sdk.js` holds no session recorder. When a recording starts it adds
+`sdk-recorder.js` from the same folder (or the FunnelBarn endpoint), and a
+bundler splits the recorder of the npm package into its own chunk.
 
 ## Usage (browser)
 

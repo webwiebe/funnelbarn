@@ -11,7 +11,7 @@
 # no per-domain cert or manifest edit is needed when a new customer onboards.
 #
 # Scope is intentionally tight — only the paths the browser SDK fetches from its origin:
-#   - /sdk.js (+ legacy /sdk/funnelbarn.js) served by nginx (funnelbarn-web)
+#   - /sdk.js (+ legacy /sdk/funnelbarn.js) and /sdk-recorder.js served by nginx (funnelbarn-web)
 #   - /api/*  (events, evaluate, recording-config, recordings/chunk, health) served by the Go service
 # Every OTHER path (the bare root `/`, or any stray browser navigation) goes to the Go service, which
 # 301-redirects it to the app the host fronts: `https://f.<domain>/…` → `https://<domain>` (it strips
@@ -46,7 +46,7 @@ spec:
     # Reserved-prefix ingest routes: priority 200 so `f.*` ingest wins over any co-located app that
     # greedily claims its own subdomains (see the PRIORITIES note above). Same destinations a concrete
     # f.<host> Ingress would use, so winning the tie never changes where a request goes.
-    - match: HostRegexp(`^f\..+$`) && (Path(`/sdk.js`) || Path(`/sdk/funnelbarn.js`))
+    - match: HostRegexp(`^f\..+$`) && (Path(`/sdk.js`) || Path(`/sdk/funnelbarn.js`) || Path(`/sdk-recorder.js`) || Path(`/sdk/sdk-recorder.js`))
       kind: Rule
       priority: 200
       services:
@@ -61,7 +61,7 @@ spec:
     # Bare-host redirect: every non-ingest, non-SDK path (root `/` and anything else) goes to the Go
     # service, which 301s it to https://<domain> (drops the `f.` label). Kept at priority: 1 so a
     # concrete per-host Ingress (f.bananasketch.nl → its own SPA) or a co-located app keeps its own root.
-    - match: HostRegexp(`^f\..+$`) && !PathPrefix(`/api`) && !Path(`/sdk.js`) && !Path(`/sdk/funnelbarn.js`)
+    - match: HostRegexp(`^f\..+$`) && !PathPrefix(`/api`) && !Path(`/sdk.js`) && !Path(`/sdk/funnelbarn.js`) && !Path(`/sdk-recorder.js`) && !Path(`/sdk/sdk-recorder.js`)
       kind: Rule
       priority: 1
       services:

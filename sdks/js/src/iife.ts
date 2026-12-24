@@ -37,7 +37,7 @@ if (typeof document !== "undefined") {
   if (script) {
     const apiKey = script.getAttribute("data-api-key");
     if (apiKey) {
-      const endpoint = script.getAttribute("data-endpoint") || script.src.replace(/\/sdk\.js.*$/, "");
+      const endpoint = script.getAttribute("data-endpoint") || script.src.replace(/\/(sdk\/funnelbarn|sdk)\.js.*$/, "");
       const projectName = script.getAttribute("data-project-name") ?? undefined;
       const environment = script.getAttribute("data-environment") ?? undefined;
       const recording = script.getAttribute("data-recording") === "true";

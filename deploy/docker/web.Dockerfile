@@ -28,6 +28,7 @@ FROM nginx:alpine
 
 COPY --from=build /workspace/web/dist /usr/share/nginx/html
 COPY --from=build /workspace/sdks/js/dist/iife/funnelbarn.js /usr/share/nginx/html/sdk.js
+COPY --from=build /workspace/sdks/js/dist/iife/funnelbarn-recorder.js /usr/share/nginx/html/sdk-recorder.js
 COPY deploy/docker/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 3000

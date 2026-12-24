@@ -23,10 +23,12 @@ Load the SDK from your FunnelBarn instance's built-in path:
 
 The SDK auto-initialises from `data-api-key`, infers the endpoint from the script's `src` URL, and exposes a global `funnelbarn` object with `track()`, `page()`, and `identify()` methods.
 
+`sdk.js` is about 6 KB gzip. The session recorder is a second file, `sdk-recorder.js` (about 55 KB gzip), which `sdk.js` adds to the page only when a recording starts: recording is on and the page does not set `data-no-recording`. It is loaded from the folder `sdk.js` came from, then from the FunnelBarn endpoint. A page with a script nonce passes it on to the second tag. In the npm package a bundler splits the recorder into its own chunk the same way.
+
 ### npm / yarn / pnpm
 
 ```bash
-npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.4.0/funnelbarn-js-1.4.0.tgz
+npm install https://github.com/webwiebe/funnelbarn/releases/download/funnelbarn-js-v1.5.0/funnelbarn-js-1.5.0.tgz
 ```
 
 The package is not on the npm registry. Each version is released as a

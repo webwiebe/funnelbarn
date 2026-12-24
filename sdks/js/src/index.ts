@@ -6,16 +6,16 @@
  * with a 30-minute idle timeout (browser only).
  */
 
-import { record } from "rrweb";
 import { isAutomatedBrowser, observePerformance } from "./browser.js";
 import { RECORDING_CHUNK_BUDGET_BYTES, sendInOrder, splitByBudget } from "./recording-chunks.js";
 import { SESSION_MAX_AGE_DEFAULT, SESSION_TIMEOUT_DEFAULT } from "./types.js";
 import type { EventPayload, EventProperties, FunnelBarnOptions, RecordingRule, SessionSignals, TraceLink } from "./types.js";
 import {
-  collectSessionSignals, detectReferrer, detectURL, extractUTMs, generateSessionID, generateUUID,
+  collectSessionSignals, detectReferrer, detectURL, extractUTMs, generateUUID,
   normaliseEndpoint, shouldRecordPath, withoutQuery,
 } from "./helpers.js";
-import { clearRecordingState, resumeRecordingState, saveRecordingState } from "./recording-state.js";
+import { clearRecordingState, openRecording, saveRecordingState } from "./recording-state.js";
+import { loadRecorder, type Recorder } from "./recorder-loader.js";
 import { maskOptions, withoutQueryInEvent } from "./recording-mask.js";
 import { installTraceCapture } from "./trace-capture.js";
 import { postJSON } from "./http-fallback.js";
@@ -66,6 +66,7 @@ export class FunnelBarnClient {
 
   // session recording
   private rrwebStop?: () => void;
+  private recorderPending?: object; // set while the recorder loads
   private rrwebBuffer: unknown[] = [];
   private recordingId = '';
   private recordingChunkIndex = 0;
@@ -296,36 +297,37 @@ export class FunnelBarnClient {
     return getOrCreateSessionID(this.sessionTimeout, this.sessionMaxAge, this.useSessionStorage);
   }
 
-
   private startRecording(chunkMs?: number): void {
     // The one place a recording starts, so a page that rules recording out is
     // honoured for the local option, the server config and a resumed recording.
     if (this.recordingOptions.disableRecording) return;
-    if (this.rrwebStop) return; // already running
-
-    // Resume the same recording across a full-page navigation when a recent
-    // state was persisted on the previous page's unload. This keeps a visitor's
-    // journey as one continuous replay (same recording_id, monotonically
-    // increasing chunk_index). The rrweb full snapshot emitted on the new page
-    // becomes a later chunk of the same recording, which the player re-anchors
-    // on. When there is nothing to resume we start fresh at chunk 0.
-    const resumed = resumeRecordingState(this.sessionTimeout);
-    if (resumed) {
-      this.recordingId = resumed.id;
-      this.recordingChunkIndex = resumed.chunkIndex;
-      this.recordingStartedAt = resumed.startedAt;
-      this.recordingStartMs = Date.now() - resumed.elapsedMs;
-    } else {
-      this.recordingId = generateSessionID();
-      this.recordingStartedAt = new Date().toISOString();
-      this.recordingStartMs = Date.now();
-      // A fresh recording always starts at chunk 0 with an empty buffer so the
-      // rrweb full snapshot (the first emitted event) lands in chunk_index=0.
-      this.recordingChunkIndex = 0;
-      this.rrwebBuffer = [];
-    }
+    if (this.isRecording) return; // already running or loading
+    const recording = openRecording(this.sessionTimeout);
+    this.recordingId = recording.id;
+    this.recordingChunkIndex = recording.chunkIndex;
+    this.recordingStartedAt = recording.startedAt;
+    this.recordingStartMs = recording.startMs;
+    if (!recording.resumed) this.rrwebBuffer = [];
     this.recordingSnapshotFlushed = false;
 
+    const pending = {};
+    this.recorderPending = pending;
+    // Requests made while the recorder loads are linked to this recording too.
+    this.installTraceCapture();
+    loadRecorder(this.endpoint).then((record) => {
+      if (this.recorderPending !== pending) return; // stopped while loading
+      this.runRecorder(record, chunkMs);
+      this.recorderPending = undefined;
+    }).catch(() => {
+      if (this.recorderPending === pending) this.stopRecording();
+    });
+  }
+
+  private get isRecording(): boolean {
+    return !!(this.rrwebStop || this.recorderPending);
+  }
+
+  private runRecorder(record: Recorder, chunkMs?: number): void {
     this.rrwebStop = record({
       emit: (event) => {
         this.rrwebBuffer.push(withoutQueryInEvent(event, this.stripQuery));
@@ -344,8 +346,6 @@ export class FunnelBarnClient {
     const interval = chunkMs ?? 10_000;
     this.recordingTimer = setInterval(() => { this.flushRecordingChunk().catch(() => {}); }, interval);
     window.addEventListener('beforeunload', this.handleRecordingUnload);
-    // Begin observing outgoing requests' trace context so it links to this recording.
-    this.installTraceCapture();
   }
 
   private handleRecordingUnload = (): void => {
@@ -364,6 +364,7 @@ export class FunnelBarnClient {
 
 
   private stopRecording(): void {
+    this.recorderPending = undefined;
     if (this.rrwebStop) {
       this.rrwebStop();
       this.rrwebStop = undefined;
@@ -396,9 +397,9 @@ export class FunnelBarnClient {
       const rate = cfg.sample_rate ?? 1;
       const sampled = Math.random() < rate;
 
-      if (cfg.enabled && sampled && !this.rrwebStop) {
+      if (cfg.enabled && sampled) {
         this.startRecording(chunkMs);
-      } else if (!cfg.enabled && this.rrwebStop) {
+      } else if (!cfg.enabled && this.isRecording) {
         this.stopRecording();
       }
     } catch {
@@ -423,7 +424,7 @@ export class FunnelBarnClient {
     this.traceCaptureInstalled = true;
     this.uninstallTrace = installTraceCapture({
       options: this.recordingOptions,
-      isRecording: () => !!this.rrwebStop,
+      isRecording: () => this.isRecording,
       recordingId: () => this.recordingId,
       record: (traceId, spanId, url) => this.recordTrace(traceId, spanId, url),
     });
@@ -439,7 +440,7 @@ export class FunnelBarnClient {
   // recordTrace buffers a trace link, but only while a recording is active and
   // capped so a chatty page can't grow the buffer without bound.
   private recordTrace(traceId: string, spanId: string, url: string): void {
-    if (!this.rrwebStop) return;
+    if (!this.isRecording) return;
     if (this.traceBuffer.length >= 500) return;
     this.traceBuffer.push({
       trace_id: traceId,

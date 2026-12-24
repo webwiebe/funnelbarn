@@ -8,20 +8,31 @@ import { test, expect, type Page } from '@playwright/test'
  * the deployed /sdk.js runs for real in a real browser. The recording config and
  * the chunk endpoint are answered in the browser: nothing is stored on the
  * server and no real visitor is involved.
+ *
+ * The recorder is a second file (#679): the tests also check that it is asked
+ * for only when a recording starts, and that its first frame is already masked.
  */
 
 const FIXTURE_PATH = '/__sdk-recording-fixture'
 const TYPED = ['SecretNameXyz', 'visitor@example.org', 'PrivateMessageQrs', 'EditableTextWvu']
+// In the page before the recorder loads, so only the first snapshot holds them.
+const PREFILLED = ['PrefilledValueLmn', 'PrefilledNoteOpq']
 
 const FIELDS = `
   <input id="name" type="text" name="fullname">
   <input id="mail" type="email" name="mail">
   <input id="coupon" type="text" name="coupon">
   <textarea id="msg" name="msg"></textarea>
+  <input type="text" name="prefilled" value="${PREFILLED[0]}">
+  <textarea name="note">${PREFILLED[1]}</textarea>
   <div id="editable" contenteditable="true">start</div>`
 
-async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; events: string[]; configFetches: () => number }> {
+async function serveFixture(page: Page, head = '') {
   const chunks: string[] = []
+  const recorderRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('sdk-recorder.js')) recorderRequests.push(request.url())
+  })
   const events: string[] = []
   let configFetches = 0
   await page.route(new RegExp(`${FIXTURE_PATH}`), (route) =>
@@ -39,7 +50,7 @@ async function serveFixture(page: Page, head = ''): Promise<{ chunks: string[]; 
     events.push(route.request().postData() ?? '')
     return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
   })
-  return { chunks, events, configFetches: () => configFetches }
+  return { chunks, events, recorderRequests, configFetches: () => configFetches }
 }
 
 async function typeIntoFields(page: Page) {
@@ -73,7 +84,8 @@ test('a recording holds none of the typed values, except for a field the site na
   await expect.poll(() => seen.chunks.length, { timeout: 10000 }).toBeGreaterThan(before)
 
   const recorded = seen.chunks.join('\n')
-  for (const value of TYPED) {
+  expect(seen.recorderRequests).toHaveLength(1)
+  for (const value of [...TYPED, ...PREFILLED]) {
     expect(recorded.includes(value), `${value} must not appear in a recording chunk`).toBe(false)
   }
   expect(recorded.includes('"textContent":"start"'), 'contenteditable text must be masked').toBe(false)
@@ -90,6 +102,7 @@ test('a page that rules recording out records nothing, whatever the server says'
   await page.waitForTimeout(2000)
   expect(seen.configFetches()).toBe(0)
   expect(seen.chunks).toHaveLength(0)
+  expect(seen.recorderRequests).toHaveLength(0)
 })
 
 test('stripQuery sends no query string or fragment in any address, and keeps the utm values', async ({ page }) => {
