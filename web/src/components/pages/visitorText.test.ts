@@ -10,7 +10,7 @@ describe('stepText', () => {
   })
 
   it('names clicks out and forms, and keeps what a site named itself', () => {
-    expect(stepText('click_out', { destination: 'jobs.test/apply' })).toEqual({ label: 'Clicked out to', detail: 'jobs.test/apply' })
+    expect(stepText('click_out', { destination: 'jobs.test/apply' })).toEqual({ label: 'Clicked a link out on', detail: 'jobs.test/apply' })
     expect(stepText('form_start', { form: 'signup' })).toEqual({ label: 'Started a form', detail: 'signup' })
     expect(stepText('form_submit', {})).toEqual({ label: 'Sent a form', detail: '' })
     expect(stepText('page_engaged', null)).toEqual({ label: 'Engaged', detail: '' })
