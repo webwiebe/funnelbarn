@@ -317,6 +317,8 @@ func TestRedisBusLastingPublishOutageLogsErrorOnce(t *testing.T) {
 	submit("d", 20*time.Second)
 	require.Equal(t, 1, e.logs.count("ERROR", "publish failed"))
 	require.Equal(t, 1, e.logs.count("WARN", "publish failed"))
+	// Attributes of the empty group are inlined, so the handler finds them.
+	require.Contains(t, e.logs.buf.String(), `"bugbarn_fingerprint":"shared Valkey stall","part":"command publish"`)
 
 	e.queue.setFailPublish(false)
 	submit("ok", time.Second)

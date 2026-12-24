@@ -27,6 +27,24 @@ func (h *notifyHandler) Handle(_ context.Context, r slog.Record) error {
 func (h *notifyHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *notifyHandler) WithGroup(string) slog.Handler      { return h }
 
+// awaitRecord returns the first record whose message contains msg. It skips
+// the others: transports that earlier tests left sending log to the same
+// default logger.
+func awaitRecord(t *testing.T, h *notifyHandler, msg string) slog.Record {
+	t.Helper()
+	timeout := time.After(3 * time.Second)
+	for {
+		select {
+		case rec := <-h.notify:
+			if strings.Contains(rec.Message, msg) {
+				return rec
+			}
+		case <-timeout:
+			t.Fatalf("timed out waiting for the %q log", msg)
+		}
+	}
+}
+
 func TestNormaliseEndpoint(t *testing.T) {
 	cases := []struct {
 		name, in, want string
@@ -103,16 +121,8 @@ func TestTransport_LogsDeliveryFailureViaSlog(t *testing.T) {
 	defer tr.shutdown(2 * time.Second)
 	tr.enqueue(envelope{Timestamp: "now", SeverityText: "ERROR"})
 
-	select {
-	case rec := <-h.notify:
-		if rec.Level != slog.LevelWarn {
-			t.Fatalf("level = %v, want Warn", rec.Level)
-		}
-		if !strings.Contains(rec.Message, "delivery failed") {
-			t.Fatalf("message = %q, want it to mention delivery failure", rec.Message)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for the delivery-failure log")
+	if rec := awaitRecord(t, h, "delivery failed"); rec.Level != slog.LevelWarn {
+		t.Fatalf("level = %v, want Warn", rec.Level)
 	}
 }
 
@@ -143,16 +153,8 @@ func TestTransport_SelfTest(t *testing.T) {
 		t.Fatalf("self-test event severity = %q, want INFO", received.SeverityText)
 	}
 
-	select {
-	case rec := <-h.notify:
-		if rec.Level != slog.LevelInfo {
-			t.Fatalf("level = %v, want Info", rec.Level)
-		}
-		if !strings.Contains(rec.Message, "self-test succeeded") {
-			t.Fatalf("message = %q, want it to report self-test success", rec.Message)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for the self-test success log")
+	if rec := awaitRecord(t, h, "self-test succeeded"); rec.Level != slog.LevelInfo {
+		t.Fatalf("level = %v, want Info", rec.Level)
 	}
 }
 
@@ -168,30 +170,16 @@ func TestTransport_SelfTestFailureLogsError(t *testing.T) {
 
 	tr.selfTest()
 
-	select {
-	case rec := <-h.notify:
-		if rec.Level != slog.LevelError {
-			t.Fatalf("level = %v, want Error", rec.Level)
-		}
-		if !strings.Contains(rec.Message, "self-test failed") {
-			t.Fatalf("message = %q, want it to report self-test failure", rec.Message)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for the self-test failure log")
+	if rec := awaitRecord(t, h, "self-test failed"); rec.Level != slog.LevelError {
+		t.Fatalf("level = %v, want Error", rec.Level)
 	}
 }
 
 func TestTransportQueueFull(t *testing.T) {
-	// Use a non-listening address so sends fail fast without blocking.
-	// The transport background goroutine will error on each send and loop,
-	// keeping items in the queue long enough to test back-pressure.
-	const cap = 2
-	tr := newTransport("key", "http://127.0.0.1:1", "", cap)
-	defer tr.shutdown(200 * time.Millisecond)
+	// No run goroutine, so nothing drains the queue during the test.
+	tr := &transport{queue: make(chan envelope, 2)}
 
 	env := envelope{Timestamp: "now", SeverityText: "ERROR"}
-
-	// Fill the buffered channel directly (bypass the goroutine draining it).
 	tr.queue <- env
 	tr.queue <- env
 

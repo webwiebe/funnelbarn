@@ -34,6 +34,7 @@ type envelope struct {
 	Attributes   map[string]any `json:"attributes,omitempty"`
 	User         *userContext   `json:"user,omitempty"`
 	Sender       senderBlock    `json:"sender"`
+	Fingerprint  string         `json:"fingerprint,omitempty"`
 }
 
 type exceptionBlock struct {
@@ -80,6 +81,7 @@ func buildEnvelope(err error, opts captureOpts) envelope {
 		Body:         msg,
 		Exception:    exceptionBlock{Type: typ, Message: msg, Stacktrace: captureStacktrace(3)},
 		Sender:       senderBlock{SDK: sdkBlock{Name: sdkName, Version: sdkVersion}},
+		Fingerprint:  opts.fingerprint,
 	}
 	if len(attrs) > 0 {
 		env.Attributes = attrs

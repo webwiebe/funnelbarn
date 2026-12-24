@@ -148,7 +148,7 @@ func (b *forwardBatch) flush() bool {
 func (f *SpoolForwarder) publishFailed(ctx context.Context, err error) {
 	level, outage := f.outage.Fail()
 	slog.Log(ctx, level, "ingest queue publish failed, leaving records in the spool",
-		outage, "err", err, "handled", true)
+		outage, command.ValkeyStall("ingest forward"), "err", err, "handled", true)
 }
 
 func (f *SpoolForwarder) publishRecovered(ctx context.Context) {

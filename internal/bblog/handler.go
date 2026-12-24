@@ -31,6 +31,16 @@ import (
 	bb "github.com/wiebe-xyz/bugbarn-go"
 )
 
+// fingerprintKey is the attribute Fingerprint sets.
+const fingerprintKey = "bugbarn_fingerprint"
+
+// Fingerprint puts every Error record that carries name in one BugBarn issue
+// titled after name, whatever its message or call site. The record's message
+// travels along as the log_message attribute.
+func Fingerprint(name string) slog.Attr {
+	return slog.String(fingerprintKey, name)
+}
+
 // Handler wraps a base slog.Handler and, for records at Error level or above,
 // also sends a capture to BugBarn with structured attributes.
 type Handler struct {
@@ -97,6 +107,14 @@ func addAttr(dst map[string]any, prefix string, a slog.Attr) {
 // capture forwards the record to BugBarn with all structured attributes.
 func (h *Handler) capture(_ context.Context, record slog.Record) {
 	attrs, capErr := captureAttrs(record)
+
+	if name, ok := attrs[fingerprintKey].(string); ok {
+		delete(attrs, fingerprintKey)
+		attrs["log_message"] = record.Message
+		bb.CaptureMessage(fmt.Sprintf("[%s] %s", record.Level, name),
+			bb.WithAttributes(attrs), bb.WithFingerprint(name))
+		return
+	}
 
 	opts := []bb.CaptureOption{bb.WithAttributes(attrs)}
 

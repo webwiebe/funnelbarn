@@ -163,7 +163,7 @@ func (q *RecordingQueue) Enqueue(ctx context.Context, meta service.ChunkMeta) bo
 func (q *RecordingQueue) publishFailed(ctx context.Context, err error) {
 	level, outage := q.outage.Fail()
 	slog.Log(ctx, level, "recordings queue publish failed, chunks bypass it (applied on the request, or buffered on disk in a reader)",
-		outage, "err", err, "handled", true)
+		outage, command.ValkeyStall("recordings publish"), "err", err, "handled", true)
 }
 
 // toFallback buffers chunk in a reader and reports it queued. Without a

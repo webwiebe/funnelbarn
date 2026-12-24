@@ -49,7 +49,7 @@ func (f *FallbackForwarder) Forward(ctx context.Context) {
 	if err != nil {
 		level, outage := f.outage.Fail()
 		slog.Log(ctx, level, f.name+": forwarding buffered commands failed, keeping them on disk",
-			outage, "err", err, "handled", true)
+			outage, command.ValkeyStall(f.name+" forward"), "err", err, "handled", true)
 		return
 	}
 	if lasted, ok := f.outage.Recover(); ok {
