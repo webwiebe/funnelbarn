@@ -24,7 +24,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - **FR-001**: The writer MUST derive one row per page view from stored events, in the background, in bounded batches, including events stored before the feature existed. Ingest requests and the ingest worker do not change. Bot traffic is not a view.
 - **FR-002**: The writer MUST keep totals per project, environment, day and page, and the page list MUST read only those totals.
 - **FR-003**: Derived rows MUST expire with the event retention and MUST be deleted with their project.
-- **FR-004**: A visitor is the identified user when the site sends one, otherwise the session's IP address with browser, operating system and device. The address is read from the session, so erasing it there applies here. Addresses are personal data and fall under the GDPR: access and erasure requests apply to them.
+- **FR-004**: A visitor is the identified user when the site sends one, otherwise the session's IP address with browser, operating system and device. The address is stored on the session, with or without a geo database, and read from there, so erasing it there applies here. Addresses are personal data and fall under the GDPR: access and erasure requests apply to them.
 
 ### Page list (slice 1)
 
@@ -77,6 +77,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
 - FR-040 to FR-042: `internal/features/pages/recordings_test.go`, the `pages_a_recordings` golden case, `web/src/pages/PageDetail.test.tsx`.
 - FR-045 to FR-047: `internal/features/pages/visitors_test.go`, the `pages_a_visitor*` golden cases, `web/src/pages/Visitors.test.tsx`, `web/src/lib/api.pages.test.ts`.
+- The list, a page and its visitors on a deployed environment: `e2e/pages.spec.ts`. The stored address without a geo database: `internal/ingest/pipeline/persist_test.go`.
 
 ## Drift
 
