@@ -112,3 +112,77 @@ export interface PageRecordingsParams extends PageDetailParams {
 
 export const getPageRecordings = (projectId: string, { filters, ...params }: PageRecordingsParams) =>
   request<PageRecordingsData>(withQuery(`/api/v1/projects/${projectId}/pages/recordings`, { ...params, ...filters }))
+
+/** One visitor: a signed-in user, or one address on one browser and device. */
+export interface VisitorRow {
+  /** The latest visit; names the visitor without putting an address in a URL. */
+  session_id: string
+  ip: string
+  country: string
+  device: string
+  browser: string
+  os: string
+  connection: string
+  identified: boolean
+  visits: number
+  views: number
+  pages: number
+  engaged: number
+  first_seen: string
+  last_seen: string
+}
+
+export interface VisitorsData {
+  visitors: VisitorRow[]
+  total: number
+  /** How many of them visited more than once. */
+  repeat: number
+  limit: number
+  offset: number
+}
+
+export interface VisitorsParams extends PageDetailParams {
+  repeat: string
+  sort: string
+  order: string
+  limit: number
+  offset: number
+}
+
+export const getPageVisitors = (projectId: string, { filters, ...params }: VisitorsParams) =>
+  request<VisitorsData>(withQuery(`/api/v1/projects/${projectId}/pages/visitors`, { ...params, ...filters }))
+
+export interface Step {
+  name: string
+  page: string
+  at: string
+  properties?: unknown
+}
+
+export interface Visit {
+  session_id: string
+  started: string
+  source: string
+  campaign: string
+  views: number
+  recordings: Recording[]
+  steps: Step[]
+}
+
+export interface VisitorData extends VisitorRow {
+  sessions: Visit[]
+  /** The visits shown have more events than are listed. */
+  truncated: boolean
+  limit: number
+  offset: number
+}
+
+export interface VisitorParams {
+  session: string
+  environment: string
+  limit: number
+  offset: number
+}
+
+export const getVisitor = (projectId: string, params: VisitorParams) =>
+  request<VisitorData>(withQuery(`/api/v1/projects/${projectId}/pages/visitor`, { ...params }))

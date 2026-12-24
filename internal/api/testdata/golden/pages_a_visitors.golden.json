@@ -1,0 +1,62 @@
+{
+  "body": {
+    "limit": 3,
+    "offset": 0,
+    "repeat": 0,
+    "total": 40,
+    "visitors": [
+      {
+        "browser": "Safari",
+        "connection": "broadband",
+        "country": "GB",
+        "device": "mobile",
+        "engaged": 0,
+        "first_seen": "2026-03-06T12:06:00Z",
+        "identified": true,
+        "ip": "192.0.2.44",
+        "last_seen": "2026-03-06T12:06:30Z",
+        "os": "Windows",
+        "pages": 2,
+        "session_id": "sess-A-34",
+        "views": 2,
+        "visits": 1
+      },
+      {
+        "browser": "Safari",
+        "connection": "broadband",
+        "country": "GB",
+        "device": "mobile",
+        "engaged": 0,
+        "first_seen": "2026-03-06T12:04:00Z",
+        "identified": true,
+        "ip": "192.0.2.14",
+        "last_seen": "2026-03-06T12:04:30Z",
+        "os": "macOS",
+        "pages": 2,
+        "session_id": "sess-A-04",
+        "views": 2,
+        "visits": 1
+      },
+      {
+        "browser": "Chrome",
+        "connection": "broadband",
+        "country": "GB",
+        "device": "desktop",
+        "engaged": 0,
+        "first_seen": "2026-03-06T12:03:00Z",
+        "identified": true,
+        "ip": "192.0.2.34",
+        "last_seen": "2026-03-06T12:03:30Z",
+        "os": "macOS",
+        "pages": 2,
+        "session_id": "sess-A-24",
+        "views": 2,
+        "visits": 1
+      }
+    ]
+  },
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "status": 200
+}

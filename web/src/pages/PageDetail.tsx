@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { ArrowLeft, ExternalLink, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
@@ -7,6 +7,7 @@ import { DetailStats } from '../components/pages/DetailStats'
 import { PageRecordings } from '../components/pages/PageRecordings'
 import { Choices, RANGES } from '../components/pages/PageFilterBar'
 import { TrendChart } from '../components/pages/TrendChart'
+import { VisitorsTable } from '../components/pages/VisitorsTable'
 import { DIMENSIONS, valueLabel } from '../components/pages/dimensions'
 import { splitPage } from '../components/pages/format'
 import { getPageDetail, NO_VALUE, type PageDetailData } from '../lib/api.pages'
@@ -125,7 +126,10 @@ export default function PageDetail() {
           <div aria-busy={loading} style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}>
             <Body data={current} onFilter={setFilter} pageHref={pageHref} />
             {current.totals.views > 0 && (
-              <PageRecordings key={JSON.stringify(params)} projectId={projectId ?? ''} params={params} />
+              <Fragment key={JSON.stringify(params)}>
+                <VisitorsTable projectId={projectId ?? ''} params={params} />
+                <PageRecordings projectId={projectId ?? ''} params={params} />
+              </Fragment>
             )}
           </div>
         )}

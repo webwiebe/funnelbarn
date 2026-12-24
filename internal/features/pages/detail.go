@@ -76,12 +76,17 @@ type Detail struct {
 	Breakdowns map[string][]ValueCounts `json:"breakdowns"`
 }
 
-// matching selects the views of one page that pass the filters, as the table v.
+// matching selects the views that pass the filters, as the table v. They are
+// those of one page, or of every page when Page is empty.
 func (q DetailQuery) matching() (string, []any) {
 	var b strings.Builder
 	b.WriteString(`WITH v AS MATERIALIZED (SELECT * FROM page_visits
-		WHERE project_id = ? AND page = ? AND day >= ? AND day <= ?`)
-	args := []any{q.ProjectID, q.Page, q.From.UTC().Format(time.DateOnly), q.To.UTC().Format(time.DateOnly)}
+		WHERE project_id = ? AND day >= ? AND day <= ?`)
+	args := []any{q.ProjectID, q.From.UTC().Format(time.DateOnly), q.To.UTC().Format(time.DateOnly)}
+	if q.Page != "" {
+		b.WriteString(` AND page = ?`)
+		args = append(args, q.Page)
+	}
 	if q.Environment != "" {
 		b.WriteString(` AND environment = ?`)
 		args = append(args, q.Environment)

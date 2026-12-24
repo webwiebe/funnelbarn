@@ -133,6 +133,8 @@ func goldenGETCases(s *goldenSeed) []goldenCase {
 	sess("pages_b", w(p(B, "/pages")))
 	sess("pages_a_overview", w(p(A, "/pages/overview")))
 	sess("pages_a_recordings", w(p(A, "/pages/recordings?page=acme.example%2F")))
+	sess("pages_a_visitors", w(p(A, "/pages/visitors?sort=views&limit=3")))
+	sess("pages_a_visitor", p(A, "/pages/visitor?session=sess-A-02&limit=2"))
 	sess("pages_a_detail", w(p(A, "/pages/detail?page=acme.example%2F")))
 	sess("pages_a_detail_filtered", w(p(A, "/pages/detail?page=acme.example%2Fpricing&device=mobile&prev=acme.example%2F")))
 	sess("flows_a_page", w(p(A, "/flows?page=https://acme.example/pricing&depth=3")))

@@ -82,9 +82,12 @@ func parseOS(lower string) string {
 	switch {
 	case strings.Contains(lower, "windows"):
 		return "Windows"
+	// iPhones and iPads say "like Mac OS X", so they are matched before macOS.
+	case strings.Contains(lower, "iphone") || strings.Contains(lower, "ipad"):
+		return "iOS"
 	case strings.Contains(lower, "mac os") || strings.Contains(lower, "macos") || strings.Contains(lower, "darwin"):
 		return "macOS"
-	case strings.Contains(lower, "iphone") || strings.Contains(lower, "ipad") || strings.Contains(lower, "ios"):
+	case strings.Contains(lower, "ios"):
 		return "iOS"
 	case strings.Contains(lower, "android"):
 		return "Android"

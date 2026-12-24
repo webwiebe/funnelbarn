@@ -17,6 +17,10 @@ vi.mock('../components/pages/TrendChart', () => ({
 }))
 const mockGet = vi.hoisted(() => vi.fn())
 const mockRecordings = vi.hoisted(() => vi.fn())
+// The visitor table has its own tests.
+vi.mock('../components/pages/VisitorsTable', () => ({
+  VisitorsTable: ({ params }: { params: { page: string } }) => <div>visitors of {params.page}</div>,
+}))
 vi.mock('../lib/api.pages', () => ({ getPageDetail: mockGet, getPageRecordings: mockRecordings, NO_VALUE: '(none)' }))
 vi.mock('../lib/analytics', () => ({ trackEvent: vi.fn() }))
 // The player has its own tests.

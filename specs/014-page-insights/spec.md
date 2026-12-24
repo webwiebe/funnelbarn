@@ -55,8 +55,9 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ### Visitors (slice 5)
 
-- **FR-045**: The list and the page screen MUST show visitors and how many of them are returning.
-- **FR-046**: A visitor MUST have a screen with their address and every visit and interaction in order, reachable from the page screen.
+- **FR-045**: A visitor list, for the whole project (`/pages/:projectId/visitors`) and on the page screen under its filters, MUST show who came and how many of them came more than once, sortable per column, paged, with a choice to keep only repeat visitors.
+- **FR-046**: A visitor MUST have a screen with their address and every visit with its events in order, newest visit first, with the recordings of each visit, 10 visits per screen with 10, 25, 50 and 100 to choose from. A screen lists at most 2000 events and says so when there are more.
+- **FR-047**: `GET /api/v1/projects/{id}/pages/visitors` and `GET /api/v1/projects/{id}/pages/visitor?session=` take a session and no token. A visitor is named by one of their sessions, so no address appears in a URL.
 
 ### More signals (slice 6, SDK)
 
@@ -75,12 +76,14 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
 - FR-040 to FR-042: `internal/features/pages/recordings_test.go`, the `pages_a_recordings` golden case, `web/src/pages/PageDetail.test.tsx`.
+- FR-045 to FR-047: `internal/features/pages/visitors_test.go`, the `pages_a_visitor*` golden cases, `web/src/pages/Visitors.test.tsx`, `web/src/lib/api.pages.test.ts`.
 
 ## Drift
 
 | Gap | Effect |
 |---|---|
-| Only the data, the page list, the page screen, the overview and the recordings (FR-001 to FR-042) exist. | The visitors and new signals of FR-045 onwards are not built yet (#689). |
+| The browser signals of FR-050 to FR-052 are not built. | Scroll depth, visible time, click-outs and form use are not shown (#689). |
 | The page screen reads the rows of one page on request, through the page index. | A page with very many views in the range takes longer to open than the list. |
-| The list shows returning visits and no visitor count. | FR-045 is not met. |
+| The page list shows returning visits per page and no visitor count; the page screen has the count. | Pages cannot be sorted on visitors. |
+| A visitor list reads every matching view on request. | It slows with the number of views in the period. |
 | The indexer takes events in the order they were stored. | An event stored late, for instance from a replayed spool, can leave the wrong view of a session marked as entry or exit. |

@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import Shell from '../components/shell/Shell'
 import { PageOverview } from '../components/pages/PageOverview'
 import { PageFilterBar } from '../components/pages/PageFilterBar'
@@ -85,11 +85,14 @@ export default function Pages() {
   return (
     <Shell projectId={projectId}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: C.text, margin: 0 }}>Pages</h1>
-          <p style={{ fontSize: 13, color: C.muted, margin: '4px 0 0' }}>
-            What each page brings in, and where visitors stop. Counted per whole day (UTC).
-          </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <div>
+            <h1 style={{ fontSize: 22, fontWeight: 700, color: C.text, margin: 0 }}>Pages</h1>
+            <p style={{ fontSize: 13, color: C.muted, margin: '4px 0 0' }}>
+              What each page brings in, and where visitors stop. Counted per whole day (UTC).
+            </p>
+          </div>
+          <Link to={`/pages/${projectId}/visitors`} style={{ ...actionStyle, marginTop: 0 }}>Visitors</Link>
         </div>
 
         <PageFilterBar filters={filters} onChange={setFilters} onSearch={search} />

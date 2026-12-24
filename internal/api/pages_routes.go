@@ -29,6 +29,11 @@ func (s *Server) registerPageRoutes() {
 	// a session and no token.
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/recordings",
 		s.requireSession(s.withEnvironment("handlePageRecordings", s.pages.Recordings)))
+	// Visitors carry addresses and everything one person did: session only.
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/visitors",
+		s.requireSession(s.withEnvironment("handlePageVisitors", s.pages.Visitors)))
+	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/visitor",
+		s.requireSession(s.withEnvironment("handlePageVisitor", s.pages.Visitor)))
 	s.mux.HandleFunc("GET /api/v1/projects/{id}/pages/detail",
 		s.requireSessionOrToken(domain.APIKeyScopeAnalyticsRead, s.withEnvironment("handlePageDetail", s.pages.Detail)))
 }

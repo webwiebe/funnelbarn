@@ -90,9 +90,8 @@ func TestParseUA_Browsers(t *testing.T) {
 			name:    "Firefox iOS (fxios)",
 			ua:      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 FxiOS/125.0",
 			browser: "Firefox",
-			// parseOS matches "mac os" (from "Mac OS X") before "iphone", so result is macOS.
-			os:     "macOS",
-			device: "mobile",
+			os:      "iOS",
+			device:  "mobile",
 		},
 	}
 
@@ -181,8 +180,8 @@ func TestParseUA_OS(t *testing.T) {
 		os   string
 	}{
 		{"Android", "Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile", "Android"},
-		// "Mac OS X" appears in the UA before "iphone" is checked, so parseOS returns macOS.
-		{"iOS iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Safari/604.1", "macOS"},
+		{"iOS iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Safari/604.1", "iOS"},
+		{"iOS by name", "SomeApp/1.0 (iOS 17)", "iOS"},
 		{"BSD", "Mozilla/5.0 (FreeBSD; rv:60.0) Gecko/20100101 Firefox/60.0", "BSD"},
 		{"OpenBSD", "Mozilla/5.0 (OpenBSD amd64) Firefox/60.0", "BSD"},
 		{"Darwin/macOS", "Wget/1.21.1 (darwin21.6.0)", "macOS"},
