@@ -1,4 +1,5 @@
 import type { FeatureFlag } from '../../lib/api'
+import { isConfigFlag } from './shape'
 
 // The flag list's search, filters and sort. Kept free of React so the rules
 // that decide which flags a user sees are tested on their own.
@@ -24,7 +25,7 @@ export const STATUS_FILTERS: StatusFilter[] = ['all', 'active', 'paused', 'inact
 
 // A flag without flag_kind predates the column and behaves as an experiment.
 function flagKind(f: FeatureFlag): 'experiment' | 'config' {
-  return f.flag_kind === 'config' ? 'config' : 'experiment'
+  return isConfigFlag(f) ? 'config' : 'experiment'
 }
 
 function flagOrigin(f: FeatureFlag): 'manual' | 'auto' {

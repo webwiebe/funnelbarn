@@ -4,7 +4,7 @@ import type { FeatureFlag, TargetingRule } from '../../lib/api'
 import { trackEvent } from '../../lib/analytics'
 import {
   booleanRuleChoices, booleanShape, parseFlagFormState, storedConfigDefault, configBooleanValue, configDefaultName, configTypeOf, initialConfigValue,
-  initialConfigVariants, resolveConfigShape, ruleVariants, stringShape,
+  initialConfigVariants, isConfigFlag, resolveConfigShape, ruleVariants, stringShape,
   type ConfigType, type ConfigVariantRow, type StringVariantRow,
 } from './shape'
 
@@ -14,7 +14,7 @@ type FlagFormInitial = ReturnType<typeof parseFlagFormState> | null
 // rows, no variant/conversion report. See the setup doc's "Two kinds of flag".
 function useConfigState(flag?: FeatureFlag) {
   const [flagKind, setFlagKind] = useState<'experiment' | 'config'>(
-    flag?.flag_kind === 'config' ? 'config' : 'experiment'
+    isConfigFlag(flag) ? 'config' : 'experiment'
   )
   const [configValue, setConfigValue] = useState(initialConfigValue(flag))
   // Named values beside the default, for targeting rules to serve.

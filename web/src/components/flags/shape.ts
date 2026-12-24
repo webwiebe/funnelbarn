@@ -88,10 +88,51 @@ const CONFIG_FLAG_TYPE: Record<ConfigType, string> = {
   boolean: 'boolean', text: 'string', number: 'number', json: 'json',
 }
 
+// isConfigFlag reports whether a flag is a config value. A flag without
+// flag_kind predates the column and is an experiment.
+export function isConfigFlag(flag?: FeatureFlag): flag is FeatureFlag & { flag_kind: 'config' } {
+  return flag?.flag_kind === 'config'
+}
+
+export interface FlagView {
+  kind: 'config' | 'experiment'
+  isConfig: boolean
+  kindLabel: 'config value' | 'experiment'
+  // configValue is the value a config flag serves by default, undefined for an experiment.
+  configValue: unknown
+  // toggleValue is the on/off state the header default toggle shows.
+  toggleValue: boolean
+  // showSplit is true when the split tiles apply, which is for experiments.
+  showSplit: boolean
+  // showDefault is true when the meta row names the default variant.
+  showDefault: boolean
+  variants: Record<string, unknown>
+  split: Record<string, number>
+}
+
+// flagView derives everything the flag detail shows from the flag's kind, once.
+export function flagView(flag: FeatureFlag): FlagView {
+  const isConfig = isConfigFlag(flag)
+  const variants = safeParse<Record<string, unknown>>(flag.variants, {})
+  const split = safeParse<Record<string, number>>(flag.split, {})
+  const configValue = isConfig ? variants[flag.default_variant] : undefined
+  return {
+    kind: isConfig ? 'config' : 'experiment',
+    isConfig,
+    kindLabel: isConfig ? 'config value' : 'experiment',
+    configValue,
+    toggleValue: isConfig ? configValue === true : flag.default_variant === 'on',
+    showSplit: !isConfig,
+    showDefault: !isConfig && flag.flag_type !== 'boolean',
+    variants,
+    split,
+  }
+}
+
 // configTypeOf is the type of a stored config flag, or null for a new flag or
 // an experiment, which has not chosen one yet.
 export function configTypeOf(flag?: FeatureFlag): ConfigType | null {
-  if (flag?.flag_kind !== 'config') return null
+  if (!isConfigFlag(flag)) return null
   switch (flag.flag_type) {
     case 'boolean': return 'boolean'
     case 'number': return 'number'
@@ -204,13 +245,13 @@ export function initialConfigValue(flag?: FeatureFlag): string {
 // configDefaultName is the variant a config flag serves without a rule: the
 // stored one when editing, "default" for a new flag.
 export function configDefaultName(flag?: FeatureFlag): string {
-  return flag?.flag_kind === 'config' && flag.default_variant ? flag.default_variant : 'default'
+  return isConfigFlag(flag) && flag.default_variant ? flag.default_variant : 'default'
 }
 
 // initialConfigVariants pre-fills the named variants of a config flag: every
 // stored variant except the default, in stored order.
 export function initialConfigVariants(flag?: FeatureFlag): ConfigVariantRow[] {
-  if (flag?.flag_kind !== 'config') return []
+  if (!isConfigFlag(flag)) return []
   try {
     const variants = JSON.parse(flag.variants) as Record<string, unknown>
     return Object.entries(variants)
@@ -264,7 +305,7 @@ export function resolveConfigShape(a: {
 
 // storedConfigDefault is the default variant name a stored config flag carries.
 export function storedConfigDefault(flag?: FeatureFlag): string {
-  return flag?.flag_kind === 'config' ? flag.default_variant : ''
+  return isConfigFlag(flag) ? flag.default_variant : ''
 }
 
 // safeParse reads stored JSON and falls back when it does not parse.
