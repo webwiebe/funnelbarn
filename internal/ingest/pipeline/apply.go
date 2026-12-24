@@ -74,9 +74,10 @@ func (a *Applier) apply(ctx context.Context, record spool.Record, geoEnabled boo
 		)
 		return projectErr
 	default:
-		// A transient lookup failure (DB busy, timeout) — leave
-		// ProjectID unset and let the persist path retry the record.
-		slog.Warn("worker ensure project", "slug", record.ProjectSlug, "err", projectErr, "handled", true)
+		// A transient lookup failure (DB busy, timeout). Return it so the
+		// record is retried and a dead letter names this cause.
+		tracing.RecordError(span, projectErr)
+		return fmt.Errorf("resolve project %q: %w", record.ProjectSlug, projectErr)
 	}
 
 	var geoResult *geoip.GeoResult
@@ -154,7 +155,9 @@ func (a *Applier) applyEntries(ctx context.Context, spoolDir string, entries []s
 			if retryCounts[record.IngestID] >= maxRetries {
 				slog.Error("worker dead-lettering record after "+stage+" failures",
 					"ingest_id", record.IngestID,
+					"project_slug", record.ProjectSlug,
 					"attempts", retryCounts[record.IngestID],
+					"err", err,
 				)
 				delete(retryCounts, record.IngestID)
 				offset = deadLetterRecord(spoolDir, record, entry.EndOffset, "dead_letter")

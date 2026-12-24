@@ -73,7 +73,8 @@ func NewIngestQueue(ctx context.Context, cfg config.Config, applier *Applier, lo
 				level = slog.LevelWarn
 			}
 			logger.Log(ctx, level, "ingest queue dead-lettering record",
-				"err", err, "handled", level != slog.LevelError, "ingest_id", rec.IngestID, "reason", reason)
+				"err", err, "handled", level != slog.LevelError, "ingest_id", rec.IngestID,
+				"project_slug", rec.ProjectSlug, "reason", reason)
 			parkRecord(cfg.SpoolDir, rec, reason)
 		},
 	})

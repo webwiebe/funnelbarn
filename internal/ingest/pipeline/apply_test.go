@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,5 +130,28 @@ func TestResolveEventProject_EmptySlugIsUnresolvable(t *testing.T) {
 	_, err := resolveEventProject(context.Background(), nil, "")
 	if !errors.Is(err, domain.ErrProjectUnresolvable) {
 		t.Fatalf("got %v, want ErrProjectUnresolvable", err)
+	}
+}
+
+// A lookup that fails for the moment is retried, and the error keeps the cause:
+// it is all a dead letter says about why the event was not stored.
+func TestIngestApply_FailedProjectLookupKeepsTheCause(t *testing.T) {
+	a, store := newTestApplier(t)
+	rec := applyRecord("ing-apply-3", "apply-site", `{"name":"pageview","url":"https://example.com/"}`)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := a.apply(ctx, rec, false)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the lookup's context.Canceled", err)
+	}
+	if errors.Is(err, ErrNoProject) || errors.Is(err, domain.ErrProjectUnresolvable) {
+		t.Errorf("err = %v, want one that is retried and names the lookup", err)
+	}
+	if !strings.Contains(err.Error(), "apply-site") {
+		t.Errorf("error should name the project, got %q", err)
+	}
+	if n := countEvents(t, store, "ing-apply-3"); n != 0 {
+		t.Errorf("events with ingest_id = %d, want 0", n)
 	}
 }
