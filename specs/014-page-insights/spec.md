@@ -73,7 +73,7 @@ A site owner sees what each page is worth: who reaches it, where they came from,
 
 ## Tests
 
-- FR-001 to FR-004: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); events stored out of order (`order_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
+- FR-001 to FR-005: `internal/features/pages/indexer_test.go`; page keys in `key_test.go`; every per-event lookup uses an index (`plan_test.go`); events stored out of order (`order_test.go`); a step waits for another writer and a failed step is read again (`lock_test.go`, `retry_test.go`); project merges carry the derived rows (`internal/repository/project_merge_test.go`).
 - FR-010 to FR-013: `internal/features/pages/list_test.go`, the `pages_*` golden cases in `internal/api`, `web/src/pages/Pages.test.tsx`, `web/src/lib/api.pages.test.ts`.
 - FR-020 to FR-025: `internal/features/pages/detail_test.go`, the `pages_a_detail*` golden cases, `web/src/pages/PageDetail.test.tsx`.
 - FR-030, FR-031: `internal/features/pages/overview_test.go`, the `pages_a_overview` golden case, `web/src/pages/Pages.test.tsx`.
